@@ -12,12 +12,14 @@ import {EVS_LESSONS, EVS_MISCONCEPTIONS} from './data/evs';
 import {MATHS_LESSONS, MATHS_MISCONCEPTIONS} from './data/maths';
 import {TELUGU_LESSONS, TELUGU_MISCONCEPTIONS} from './data/telugu';
 import {getTextbookLesson} from './data/textbookIndex';
+import {TeluguVoiceGuideModal} from './components/TeluguVoiceGuideModal';
 import {
   getAvailableVoices,
   isAppMuted,
   setAppMuted,
   playChime,
   stopSpeech,
+  subscribeVoices,
 } from './lib/audio';
 import {BRAND} from './lib/brand';
 import type {SelfCheckLevel, SubjectId, UnitLesson} from './types/curriculum';
@@ -91,6 +93,14 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [missingTeluguVoice, setMissingTeluguVoice] = useState(false);
   const [voiceBannerDismissed, setVoiceBannerDismissed] = useState(false);
+  const [voiceGuideOpen, setVoiceGuideOpen] = useState(false);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => {
+      setToast((prev) => (prev === msg ? null : prev));
+    }, 2400);
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -98,16 +108,23 @@ export default function App() {
     const checkVoices = () => {
       const all = synth.getVoices();
       if (all.length === 0) return;
-      setMissingTeluguVoice(getAvailableVoices('te-IN').length === 0);
+      const missing = getAvailableVoices('te-IN').length === 0;
+      setMissingTeluguVoice((prev) => {
+        if (prev && !missing) {
+          setVoiceBannerDismissed(false);
+          showToast('🎉 తెలుగు వాయిస్ గుర్తించబడింది!');
+        }
+        return missing;
+      });
     };
     checkVoices();
-    synth.addEventListener?.('voiceschanged', checkVoices);
+    const unsub = subscribeVoices(checkVoices);
     const timer = window.setTimeout(checkVoices, 800);
     return () => {
-      synth.removeEventListener?.('voiceschanged', checkVoices);
+      unsub();
       window.clearTimeout(timer);
     };
-  }, []);
+  }, [showToast]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setShowSplash(false), 1850);
@@ -172,13 +189,6 @@ export default function App() {
   useEffect(() => {
     if (!muted) setSoundHint(false);
   }, [muted]);
-
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => {
-      setToast((prev) => (prev === msg ? null : prev));
-    }, 2400);
-  }, []);
 
   useEffect(() => {
     const onGlobalToast = (e: Event) => {
@@ -523,10 +533,22 @@ export default function App() {
             className="fixed top-[56px] inset-x-0 z-40 mx-auto w-full max-w-[720px] px-3"
           >
             <div className="flex items-start justify-between gap-2 rounded-2xl border border-[#f0c766] bg-[#fff8e1] px-3.5 py-2 text-xs font-bold text-[#6e4900] shadow-md">
-              <p className="leading-relaxed">
-                తెలుగు వాయిస్ కోసం: Settings → Text-to-speech → Google → Install voice data →
-                తెలుగు ఇన్‌స్టాల్ చేయండి.
-              </p>
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="leading-relaxed">
+                  తెలుగు వాయిస్ కోసం: Settings → Text-to-speech → Google → Install voice data →
+                  తెలుగు ఇన్‌స్టాల్ చేయండి.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playChime('tap');
+                    setVoiceGuideOpen(true);
+                  }}
+                  className="inline-flex items-center rounded-full border border-[#d9a938] bg-white px-2.5 py-0.5 text-[11px] font-extrabold text-[#6e4900] hover:bg-[#ffefc2] cursor-pointer"
+                >
+                  సెటప్ గైడ్ చూడండి →
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => setVoiceBannerDismissed(true)}
@@ -538,6 +560,17 @@ export default function App() {
             </div>
           </div>
         )}
+
+        <TeluguVoiceGuideModal
+          open={voiceGuideOpen}
+          onClose={() => setVoiceGuideOpen(false)}
+          onResolved={() => {
+            setMissingTeluguVoice(false);
+            setVoiceBannerDismissed(false);
+            showToast('🎉 తెలుగు వాయిస్ సిద్ధంగా ఉంది!');
+          }}
+          onToast={showToast}
+        />
 
         {booksOpen ? (
           <BooksShelfView
@@ -649,10 +682,22 @@ export default function App() {
           className="mx-auto w-full max-w-[720px] px-3 pt-3"
         >
           <div className="flex items-start justify-between gap-2 rounded-2xl border border-[#f0c766] bg-[#fff8e1] px-3.5 py-2.5 text-xs font-bold text-[#6e4900] shadow-sm">
-            <p className="leading-relaxed">
-              తెలుగు వాయిస్ కోసం: Settings → Text-to-speech → Google → Install voice data →
-              తెలుగు ఇన్‌స్టాల్ చేయండి.
-            </p>
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <p className="leading-relaxed">
+                తెలుగు వాయిస్ కోసం: Settings → Text-to-speech → Google → Install voice data →
+                తెలుగు ఇన్‌స్టాల్ చేయండి.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  playChime('tap');
+                  setVoiceGuideOpen(true);
+                }}
+                className="inline-flex items-center rounded-full border border-[#d9a938] bg-white px-2.5 py-0.5 text-[11px] font-extrabold text-[#6e4900] hover:bg-[#ffefc2] cursor-pointer"
+              >
+                సెటప్ గైడ్ చూడండి →
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => setVoiceBannerDismissed(true)}
@@ -664,6 +709,17 @@ export default function App() {
           </div>
         </div>
       )}
+
+      <TeluguVoiceGuideModal
+        open={voiceGuideOpen}
+        onClose={() => setVoiceGuideOpen(false)}
+        onResolved={() => {
+          setMissingTeluguVoice(false);
+          setVoiceBannerDismissed(false);
+          showToast('🎉 తెలుగు వాయిస్ సిద్ధంగా ఉంది!');
+        }}
+        onToast={showToast}
+      />
 
       {/* Main Content */}
       <main className="mx-auto w-full max-w-[720px] flex-1 px-3 pt-4 pb-44">

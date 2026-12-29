@@ -5,6 +5,7 @@ import {BooksSuriGuide} from './BooksSuriGuide';
 import {BrandCompactFooter} from './brand/SignatureFooter';
 import {getTextbookLesson} from '../data/textbookIndex';
 import {biPlain} from '../lib/bilingual';
+import {getLessonCoverUrl} from '../lib/lessonCovers';
 import {SUBJECT_COVERS} from '../lib/subjectCovers';
 import type {SubjectId, UnitLesson} from '../types/curriculum';
 
@@ -252,13 +253,17 @@ export const BooksShelfView: React.FC<BooksShelfViewProps> = ({
                       key={lesson.id}
                       className="rounded-2xl border-2 border-[#d1e5d8] bg-white p-3.5 shadow-[0_3px_10px_rgba(23,48,43,0.06)] space-y-2.5"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eef8f1] text-xl">
-                          {SUBJECT_EMOJI[lesson.subject]}
-                        </span>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <img
+                          src={getLessonCoverUrl(lesson.id, lesson.subject)}
+                          alt={lesson.number}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          className="h-14 w-16 shrink-0 rounded-xl border border-[#d6e8dc] bg-white object-contain p-0.5"
+                        />
                         <div className="min-w-0 flex-1">
                           <p className="text-[11px] font-extrabold text-[#4a6658] truncate">
-                            {SUBJECT_LABEL[lesson.subject]} · {lesson.number} · {lesson.month}
+                            {SUBJECT_EMOJI[lesson.subject]} {SUBJECT_LABEL[lesson.subject]} · {lesson.number} · {lesson.month}
                           </p>
                           <p className="text-sm font-extrabold text-[#17302b] truncate">
                             <BiText text={lesson.title} inline />

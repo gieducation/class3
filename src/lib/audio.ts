@@ -151,6 +151,55 @@ const IDLE_SNAPSHOT: SpeechSnapshot = {
 
 let snapshot: SpeechSnapshot = IDLE_SNAPSHOT;
 const listeners = new Set<() => void>();
+const voiceListeners = new Set<() => void>();
+
+function notifyVoicesChanged(): void {
+  voiceListeners.forEach((cb) => cb());
+}
+
+export function subscribeVoices(listener: () => void): () => void {
+  voiceListeners.add(listener);
+  return () => {
+    voiceListeners.delete(listener);
+  };
+}
+
+export interface VoiceCheckSummary {
+  supported: boolean;
+  total: number;
+  teCount: number;
+  enCount: number;
+  bestTeLabel: string;
+  bestEnLabel: string;
+}
+
+export function refreshVoicesAndCheck(): VoiceCheckSummary {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    return {
+      supported: false,
+      total: 0,
+      teCount: 0,
+      enCount: 0,
+      bestTeLabel: '',
+      bestEnLabel: '',
+    };
+  }
+  const all = window.speechSynthesis.getVoices();
+  const te = getAvailableVoices('te-IN');
+  const en = getAvailableVoices('en-IN');
+  if (te.length > 0) {
+    voiceWarned = false;
+  }
+  notifyVoicesChanged();
+  return {
+    supported: true,
+    total: all.length,
+    teCount: te.length,
+    enCount: en.length,
+    bestTeLabel: te[0] ? `${te[0].name} (${te[0].lang})` : '',
+    bestEnLabel: en[0] ? `${en[0].name} (${en[0].lang})` : '',
+  };
+}
 
 // Internal playback queue & generation guard so cancel() callbacks never leak into the next session.
 let sessionId = 0;
@@ -321,7 +370,11 @@ export function getAvailableVoices(lang: 'te-IN' | 'en-IN'): SpeechSynthesisVoic
   return voices
     .map((voice) => ({voice, score: scoreVoice(voice, lang)}))
     .filter((entry) => entry.score >= 0)
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      // When quality & locale match identically, prefer local offline voices for reliability.
+      return Number(b.voice.localService) - Number(a.voice.localService);
+    })
     .map((entry) => entry.voice);
 }
 
@@ -368,13 +421,25 @@ function attachGlobalLifecycleListeners(): void {
     // Pre-warm voices on Android Chrome so the first tap finds Telugu voices reliably.
     window.speechSynthesis.getVoices();
     window.speechSynthesis.addEventListener?.('voiceschanged', () => {
-      window.speechSynthesis.getVoices();
+      const voices = window.speechSynthesis.getVoices();
+      if (voices.length > 0 && getAvailableVoices('te-IN').length > 0) {
+        voiceWarned = false;
+      }
+      notifyVoicesChanged();
     });
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && snapshot.status !== 'idle') {
-      stopSpeech();
+    if (document.hidden) {
+      if (snapshot.status !== 'idle') stopSpeech();
+    } else if ('speechSynthesis' in window) {
+      // Re-check installed voices when returning from device Settings.
+      refreshVoicesAndCheck();
+    }
+  });
+  window.addEventListener('focus', () => {
+    if ('speechSynthesis' in window) {
+      refreshVoicesAndCheck();
     }
   });
   window.addEventListener('pagehide', () => stopSpeech());

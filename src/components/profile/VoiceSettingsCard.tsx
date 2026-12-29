@@ -9,8 +9,10 @@ import {
   setPreferredVoiceURI,
   setSpeechRate,
   speakText,
+  subscribeVoices,
   type SpeechRate,
 } from '../../lib/audio';
+import {TeluguVoiceGuideModal} from '../TeluguVoiceGuideModal';
 
 interface VoiceSettingsCardProps {
   onToast?: (msg: string) => void;
@@ -57,6 +59,7 @@ export const VoiceSettingsCard: React.FC<VoiceSettingsCardProps> = ({onToast}) =
   const [enVoices, setEnVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [tePref, setTePref] = useState<string>(() => getPreferredVoiceURI('te-IN'));
   const [enPref, setEnPref] = useState<string>(() => getPreferredVoiceURI('en-IN'));
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const refreshVoices = useCallback(() => {
     if (!supported) return;
@@ -69,12 +72,10 @@ export const VoiceSettingsCard: React.FC<VoiceSettingsCardProps> = ({onToast}) =
   useEffect(() => {
     if (!supported) return;
     refreshVoices();
-    const synth = window.speechSynthesis;
-    const handleChanged = () => refreshVoices();
-    synth.addEventListener?.('voiceschanged', handleChanged);
+    const unsub = subscribeVoices(refreshVoices);
     const timer = window.setTimeout(refreshVoices, 600);
     return () => {
-      synth.removeEventListener?.('voiceschanged', handleChanged);
+      unsub();
       window.clearTimeout(timer);
     };
   }, [supported, refreshVoices]);
@@ -189,9 +190,21 @@ export const VoiceSettingsCard: React.FC<VoiceSettingsCardProps> = ({onToast}) =
               </button>
             </div>
             {voicesLoaded && teVoices.length === 0 && (
-              <div className="rounded-xl border border-[#f0c766] bg-[#fff8e1] px-3 py-2.5 text-[11px] font-bold text-[#6e4900] leading-relaxed">
-                మీ ఫోన్‌లో తెలుగు వాయిస్ లేదు. ఫోన్‌లో: Settings → Text-to-speech → Google → Install
-                voice data → తెలుగు ఇన్‌స్టాల్ చేయండి.
+              <div className="space-y-2 rounded-xl border border-[#f0c766] bg-[#fff8e1] px-3 py-2.5 text-[11px] font-bold text-[#6e4900] leading-relaxed">
+                <p>
+                  మీ ఫోన్‌లో తెలుగు వాయిస్ లేదు. ఫోన్‌లో: Settings → Text-to-speech → Google → Install
+                  voice data → తెలుగు ఇన్‌స్టాల్ చేయండి.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playChime('tap');
+                    setGuideOpen(true);
+                  }}
+                  className="inline-flex items-center rounded-full border border-[#d9a938] bg-white px-2.5 py-1 text-[11px] font-extrabold text-[#6e4900] hover:bg-[#ffefc2] cursor-pointer"
+                >
+                  సెటప్ గైడ్ చూడండి →
+                </button>
               </div>
             )}
           </div>
@@ -239,6 +252,15 @@ export const VoiceSettingsCard: React.FC<VoiceSettingsCardProps> = ({onToast}) =
           </p>
         </>
       )}
+      <TeluguVoiceGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        onResolved={() => {
+          refreshVoices();
+          onToast?.('🎉 తెలుగు వాయిస్ సిద్ధంగా ఉంది!');
+        }}
+        onToast={onToast}
+      />
     </section>
   );
 };

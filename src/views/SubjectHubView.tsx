@@ -7,7 +7,9 @@ import {SpeakButton} from '../components/SpeakButton';
 import {BrandCompactFooter} from '../components/brand/SignatureFooter';
 import {getTextbookLesson, getTextbookStepCount} from '../data/textbookIndex';
 import {bi} from '../lib/bilingual';
+import {getLessonCoverUrl} from '../lib/lessonCovers';
 import {SUBJECT_COVERS} from '../lib/subjectCovers';
+import {SUBJECT_THEMES} from '../lib/subjectThemes';
 import type {SelfCheckLevel, SemesterId, SubjectId, UnitLesson} from '../types/curriculum';
 
 interface SubjectHubViewProps {
@@ -115,6 +117,7 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
   const [semester, setSemester] = useState<SemesterId>('sem2');
   const [semSheetOpen, setSemSheetOpen] = useState(false);
   const m = META[subject];
+  const theme = SUBJECT_THEMES[subject];
 
   const sem1Lessons = lessons.filter((l) => (l.semester ?? 'sem2') === 'sem1');
   const sem2Lessons = lessons.filter((l) => (l.semester ?? 'sem2') === 'sem2');
@@ -149,7 +152,7 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#f4faf5] text-[#17302b] flex flex-col">
+    <div className={`min-h-screen ${theme.pageBg} text-[#17302b] flex flex-col`}>
       {/* Locked 52px Top Button Ribbon */}
       <header className="fixed top-0 inset-x-0 z-30 h-[52px] border-b border-[#cde3d5] bg-white/95 backdrop-blur-sm shadow-[0_2px_10px_rgba(23,48,43,0.06)]">
         <div className="mx-auto flex h-full max-w-[720px] items-center justify-between gap-2 px-3">
@@ -325,7 +328,7 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
           </section>
         ) : (
           <section className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            {visibleLessons.map((lesson) => {
+            {visibleLessons.map((lesson, idx) => {
               const tbLesson = getTextbookLesson(lesson.id);
               const tbTotal = tbLesson ? getTextbookStepCount(lesson.id) : 0;
               const tbDone = tbLesson
@@ -337,59 +340,83 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
               const lTotal = lesson.steps.length;
               const level = levels[lesson.id];
 
+              const coverUrl = getLessonCoverUrl(lesson.id, subject);
+
               return (
                 <article
                   key={lesson.id}
-                  className={`flex flex-col justify-between rounded-[24px] border-2 bg-white p-4 shadow-[0_4px_14px_rgba(23,48,43,0.07)] ${m.borderClass}`}
+                  className={`overflow-hidden flex flex-col justify-between rounded-[26px] border-2 bg-white ${m.borderClass} ${theme.frameShadow}`}
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold">
-                      <span className={`rounded-lg px-2 py-0.5 ${m.pillClass} truncate`}>
-                        {lesson.number} · {lesson.focusBadge}
+                  {/* Lesson Illustration Preview */}
+                  <div className={`relative h-44 w-full bg-gradient-to-b ${theme.cardStrip} p-2 flex items-center justify-center border-b border-[#edf3ef]`}>
+                    <img
+                      src={coverUrl}
+                      alt={`${lesson.number}`}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full rounded-2xl bg-white object-contain p-1 shadow-xs"
+                    />
+                    <span
+                      className={`absolute top-3 left-3 flex h-8 w-8 items-center justify-center rounded-xl text-xs font-extrabold tabular-nums ${theme.chapterBadge}`}
+                    >
+                      {idx + 1}
+                    </span>
+                    <span className="absolute top-3 right-3 rounded-lg bg-white/95 px-2 py-0.5 text-[10px] font-extrabold text-[#3b5749] shadow-xs whitespace-nowrap">
+                      {lesson.month}
+                    </span>
+                    {level && (
+                      <span
+                        title={level}
+                        className="absolute bottom-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-base shadow-sm"
+                      >
+                        {LEVEL_EMOJI[level]}
                       </span>
-                      <span className="shrink-0 text-[#557063] whitespace-nowrap flex items-center gap-1">
-                        {level && <span title={level}>{LEVEL_EMOJI[level]}</span>}
-                        <span>{lesson.month}</span>
-                      </span>
-                    </div>
-
-                    <h3 className="mt-2 text-lg font-extrabold text-[#17302b] leading-snug">
-                      <BiText text={lesson.title} inline />
-                    </h3>
-                    <p className="mt-0.5 text-xs font-medium text-[#4a6658] line-clamp-2">
-                      <BiText text={tbLesson ? tbLesson.subtitle : lesson.subtitle} inline />
-                    </p>
+                    )}
                   </div>
 
-                  {/* Direct Kid-Friendly Action Buttons */}
-                  <div className="mt-3.5 grid grid-cols-2 gap-2 pt-3 border-t border-[#e8f2ec]">
-                    <button
-                      type="button"
-                      onClick={() => onSelectLesson(lesson, tbLesson ? 'tb' : 'wb')}
-                      className={`flex min-h-[48px] flex-col items-center justify-center rounded-2xl px-2 py-1.5 text-center active:translate-y-0.5 transition cursor-pointer ${m.tbBtnClass}`}
-                    >
-                      <span className="inline-flex items-center gap-1 text-xs font-extrabold whitespace-nowrap">
-                        <BookOpen className="h-3.5 w-3.5 shrink-0" />
-                        <span>Text Book</span>
-                      </span>
-                      <span className="text-[10px] font-semibold text-white/90 tabular-nums">
-                        {tbLesson ? `${tbDone}/${tbTotal}` : 'సిద్ధం'}
-                      </span>
-                    </button>
+                  <div className="flex flex-1 flex-col justify-between gap-3 px-4 py-3">
+                    <div className="space-y-1">
+                      <p className={`text-[11px] font-extrabold ${theme.accentText}`}>
+                        {lesson.number} · {lesson.focusBadge}
+                      </p>
+                      <h3 className="text-base sm:text-lg font-extrabold text-[#17302b] leading-snug">
+                        <BiText text={lesson.title} inline />
+                      </h3>
+                      <p className="text-xs font-medium text-[#4a6658] line-clamp-2">
+                        <BiText text={tbLesson ? tbLesson.subtitle : lesson.subtitle} inline />
+                      </p>
+                    </div>
 
-                    <button
-                      type="button"
-                      onClick={() => onSelectLesson(lesson, 'wb')}
-                      className={`flex min-h-[48px] flex-col items-center justify-center rounded-2xl px-2 py-1.5 text-center active:translate-y-0.5 transition cursor-pointer ${m.wbBtnClass}`}
-                    >
-                      <span className="inline-flex items-center gap-1 text-xs font-extrabold whitespace-nowrap">
-                        <PencilLine className="h-3.5 w-3.5 shrink-0" />
-                        <span>Work Book</span>
-                      </span>
-                      <span className="text-[10px] font-semibold text-white/90 tabular-nums">
-                        {lDone}/{lTotal} {lTotal > 0 && lDone >= lTotal ? '✅' : '⭐'}
-                      </span>
-                    </button>
+                    {/* Direct Kid-Friendly Action Buttons */}
+                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#eef4f0]">
+                      <button
+                        type="button"
+                        onClick={() => onSelectLesson(lesson, tbLesson ? 'tb' : 'wb')}
+                        className={`flex min-h-[50px] flex-col items-center justify-center rounded-2xl px-2 py-1.5 text-center active:translate-y-0.5 transition cursor-pointer ${m.tbBtnClass}`}
+                      >
+                        <span className="inline-flex items-center gap-1 text-xs font-extrabold whitespace-nowrap">
+                          <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                          <span>Text Book</span>
+                        </span>
+                        <span className="text-[10px] font-semibold text-white/90 tabular-nums">
+                          {tbLesson ? `${tbDone}/${tbTotal}` : 'సిద్ధం'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => onSelectLesson(lesson, 'wb')}
+                        className={`flex min-h-[50px] flex-col items-center justify-center rounded-2xl px-2 py-1.5 text-center active:translate-y-0.5 transition cursor-pointer ${m.wbBtnClass}`}
+                      >
+                        <span className="inline-flex items-center gap-1 text-xs font-extrabold whitespace-nowrap">
+                          <PencilLine className="h-3.5 w-3.5 shrink-0" />
+                          <span>Work Book</span>
+                        </span>
+                        <span className="text-[10px] font-semibold text-white/90 tabular-nums">
+                          {lDone}/{lTotal} {lTotal > 0 && lDone >= lTotal ? '✅' : '⭐'}
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 </article>
               );

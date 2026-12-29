@@ -1,3 +1,4 @@
+import {Volume2} from 'lucide-react';
 import React, {useState} from 'react';
 import {assetUrl} from '../../lib/assetUrl';
 import {playChime, speakText} from '../../lib/audio';
@@ -26,44 +27,52 @@ export const LetterGridCard: React.FC<LetterGridProps> = ({
 
   return (
     <div className="space-y-5">
-      <div className="space-y-2.5">
+      <div className="rounded-2xl border border-[#ebd1a1] bg-[#fff8ea] p-3.5">
         <h3 className="text-lg font-extrabold text-[#17302b]">{card.title}</h3>
-        <p className="text-xs font-semibold text-[#4f6a5c]">{card.breakdownTitle}</p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {card.breakdowns.map((b, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => {
-                playChime('tap');
-                speakText(b.word, lang, onToast);
-              }}
-              className="flex flex-col items-center gap-2 rounded-2xl border border-[#d6e8dc] bg-[#fffdf7] p-3 hover:border-[#1b7a45] transition cursor-pointer"
-            >
-              <img
-                src={assetUrl(b.image)}
-                alt={b.word}
-                referrerPolicy="no-referrer"
-                className="h-28 w-full rounded-xl object-contain bg-white"
-              />
-              <div className="flex items-center gap-1.5">
-                {b.syllables.map((sy, si) => (
-                  <span
-                    key={si}
-                    className="flex h-10 min-w-[40px] items-center justify-center rounded-xl border border-[#d89872] bg-[#fff1ea] px-2 text-lg font-extrabold text-[#9b3d0c]"
-                  >
+        <p className="text-xs font-semibold text-[#6b4d1d] mt-0.5">{card.breakdownTitle}</p>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        {card.breakdowns.map((b, i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={() => {
+              playChime('tap');
+              speakText(b.word, lang, onToast);
+            }}
+            className="flex flex-col items-center gap-2.5 rounded-[24px] border-2 border-[#e7d0a6] bg-white p-3.5 shadow-[0_4px_0_#f0dfc1] hover:border-[#d97706] active:translate-y-0.5 transition cursor-pointer"
+          >
+            <img
+              src={assetUrl(b.image)}
+              alt={b.word}
+              referrerPolicy="no-referrer"
+              className="h-28 w-full rounded-2xl object-contain bg-[#fffdf8]"
+            />
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
+              {b.syllables.map((sy, si) => (
+                <React.Fragment key={si}>
+                  {si > 0 && (
+                    <span className="text-sm font-extrabold text-[#b97729]" aria-hidden="true">
+                      +
+                    </span>
+                  )}
+                  <span className="flex h-11 min-w-[44px] items-center justify-center rounded-2xl border-2 border-[#e3a776] bg-[#fff1e6] px-2.5 text-lg font-extrabold text-[#8f3808] shadow-[0_2px_0_#e6b690]">
                     {sy}
                   </span>
-                ))}
-              </div>
-              <span className="text-base font-extrabold text-[#17302b]">{b.word}</span>
-            </button>
-          ))}
-        </div>
+                </React.Fragment>
+              ))}
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-base font-extrabold text-[#17302b]">
+              <span>{b.word}</span>
+              <Volume2 className="h-4 w-4 text-[#b97729]" aria-hidden="true" />
+            </span>
+          </button>
+        ))}
       </div>
 
       {/* Numbered Letter Grid */}
-      <div className="space-y-3 rounded-2xl border border-[#d6e8dc] bg-[#f6fbf7] p-4">
+      <div className="space-y-3 rounded-[24px] border-2 border-[#cce4d6] bg-[#f4fbf6] p-4">
         <p className="text-sm font-extrabold text-[#17302b]">{card.gridTitle}</p>
         <div className="flex flex-wrap justify-center gap-2">
           {card.gridLetters.map((ch, idx) => {
@@ -77,14 +86,14 @@ export const LetterGridCard: React.FC<LetterGridProps> = ({
                   playChime('tap');
                   speakText(ch, lang, onToast);
                 }}
-                className={`flex flex-col items-center rounded-xl border-2 px-3 py-2 min-w-[54px] transition cursor-pointer ${
+                className={`flex min-w-[56px] flex-col items-center rounded-2xl border-2 px-3 py-2 transition active:translate-y-0.5 cursor-pointer ${
                   highlighted
-                    ? 'border-[#1b7a45] bg-[#d5efe0] scale-105'
-                    : 'border-[#c9a384] bg-white hover:bg-[#fff5e6]'
+                    ? 'border-[#1b7a45] bg-[#d5f2df] shadow-[0_3px_0_#1b7a45] -translate-y-0.5'
+                    : 'border-[#d6c0a4] bg-white shadow-[0_3px_0_#e5d5bf] hover:bg-[#fff6e8]'
                 }`}
               >
                 <span className="text-xl font-extrabold text-[#17302b]">{ch}</span>
-                <span className="text-[11px] font-bold text-[#4f6a5c] tabular-nums">{num}</span>
+                <span className="text-[11px] font-extrabold text-[#557063] tabular-nums">{num}</span>
               </button>
             );
           })}
@@ -103,12 +112,12 @@ export const LetterGridCard: React.FC<LetterGridProps> = ({
                   playChime('success');
                   speakText(t.answer, lang, onToast);
                 }}
-                className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#cfe5d7] bg-white px-3.5 py-2.5 text-left hover:bg-[#eef8f1] transition cursor-pointer"
+                className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-2xl border-2 border-[#cfe5d7] bg-white px-3.5 py-2.5 text-left shadow-[0_2px_0_#dcece2] hover:bg-[#eef8f1] transition cursor-pointer"
               >
-                <span className="text-xs sm:text-sm font-bold text-[#17302b]">{t.question}</span>
+                <span className="text-xs sm:text-sm font-extrabold text-[#17302b]">{t.question}</span>
                 <span
-                  className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-extrabold ${
-                    isOpen ? 'bg-[#e6f4ea] text-[#1b7a45]' : 'bg-[#fff3cc] text-[#6d4900]'
+                  className={`shrink-0 rounded-xl px-3 py-1 text-xs font-extrabold whitespace-nowrap ${
+                    isOpen ? 'bg-[#e6f6ec] text-[#145a32]' : 'bg-[#fff3cc] text-[#6d4900]'
                   }`}
                 >
                   {isOpen ? t.answer : 'చూపించు'}
@@ -122,7 +131,7 @@ export const LetterGridCard: React.FC<LetterGridProps> = ({
       <button
         type="button"
         onClick={onComplete}
-        className="w-full rounded-2xl bg-[#1b7a45] py-3 text-sm font-extrabold text-white shadow-[0_4px_0_#11522e] active:translate-y-0.5 cursor-pointer"
+        className="w-full min-h-[50px] rounded-2xl bg-[#1b7a45] py-3 text-sm sm:text-base font-extrabold text-white shadow-[0_4px_0_#11522e] active:translate-y-0.5 transition cursor-pointer"
       >
         {isDone ? '✅ పూర్తయింది' : 'అక్షర గళ్లు నేర్చుకున్నాను ⭐'}
       </button>
@@ -147,10 +156,10 @@ export const PictureWordsCard: React.FC<PictureWordsProps> = ({
 }) => {
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-start justify-between gap-2 rounded-2xl border border-[#cce4d6] bg-[#f2faf5] p-3.5">
         <div>
           <h3 className="text-lg font-extrabold text-[#17302b]">{card.title}</h3>
-          <p className="text-xs font-medium text-[#4f6a5c] mt-0.5">{card.instruction}</p>
+          <p className="text-xs font-semibold text-[#476657] mt-0.5">{card.instruction}</p>
         </div>
         <SpeakButton
           text={card.items.map((x) => x.word).join(', ')}
@@ -161,7 +170,7 @@ export const PictureWordsCard: React.FC<PictureWordsProps> = ({
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3.5">
         {card.items.map((item, i) => (
           <button
             key={i}
@@ -170,15 +179,18 @@ export const PictureWordsCard: React.FC<PictureWordsProps> = ({
               playChime('tap');
               speakText(item.word, lang, onToast);
             }}
-            className="flex flex-col items-center gap-2 rounded-2xl border border-[#d6e8dc] bg-[#fffdf7] p-3 hover:border-[#1b7a45] hover:bg-[#f1faf4] active:scale-[0.98] transition cursor-pointer"
+            className="flex flex-col items-center gap-2.5 rounded-[24px] border-2 border-[#d4e7dc] bg-white p-3.5 shadow-[0_4px_0_#e2efe7] hover:border-[#1b7a45] hover:bg-[#f4fbf6] active:translate-y-0.5 transition cursor-pointer"
           >
             <img
               src={assetUrl(item.image)}
               alt={item.word}
               referrerPolicy="no-referrer"
-              className="h-32 w-full rounded-xl bg-white object-contain border border-[#e6efe9]"
+              className="h-32 w-full rounded-2xl bg-[#fbfefc] object-contain border border-[#e6efe9]"
             />
-            <span className="text-lg font-extrabold text-[#17302b]">{item.word}</span>
+            <span className="inline-flex items-center gap-1.5 text-base sm:text-lg font-extrabold text-[#17302b]">
+              <span>{item.word}</span>
+              <Volume2 className="h-4 w-4 text-[#1b7a45] shrink-0" aria-hidden="true" />
+            </span>
           </button>
         ))}
       </div>
@@ -186,7 +198,7 @@ export const PictureWordsCard: React.FC<PictureWordsProps> = ({
       <button
         type="button"
         onClick={onComplete}
-        className="w-full rounded-2xl bg-[#1b7a45] py-3 text-sm font-extrabold text-white shadow-[0_4px_0_#11522e] active:translate-y-0.5 cursor-pointer"
+        className="w-full min-h-[50px] rounded-2xl bg-[#1b7a45] py-3 text-sm sm:text-base font-extrabold text-white shadow-[0_4px_0_#11522e] active:translate-y-0.5 transition cursor-pointer"
       >
         {isDone ? '✅ పూర్తయింది' : 'పదాలు చదివాను ⭐'}
       </button>
@@ -203,11 +215,11 @@ type WordBankProps = {
 };
 
 const COL_STYLES = [
-  'bg-[#e9f5dc] border-[#b7d699]',
-  'bg-[#fce8ef] border-[#e6b3c6]',
-  'bg-[#fff3d6] border-[#e6c982]',
-  'bg-[#e6f3f2] border-[#a9d1cc]',
-  'bg-[#f5e7e1] border-[#d9b5a6]',
+  'bg-[#eef8e3] border-[#bddba0]',
+  'bg-[#ffeff4] border-[#edb8ca]',
+  'bg-[#fff6dc] border-[#ecd18d]',
+  'bg-[#e9f7f6] border-[#aad4cf]',
+  'bg-[#f8ede7] border-[#dfc0b0]',
 ];
 
 export const WordBankCard: React.FC<WordBankProps> = ({
@@ -234,10 +246,10 @@ export const WordBankCard: React.FC<WordBankProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-start justify-between gap-2 rounded-2xl border border-[#cce4d6] bg-[#f2faf5] p-3.5">
         <div>
           <h3 className="text-lg font-extrabold text-[#17302b]">{card.title}</h3>
-          <p className="text-xs font-medium text-[#4f6a5c] mt-0.5">{card.instruction}</p>
+          <p className="text-xs font-semibold text-[#476657] mt-0.5">{card.instruction}</p>
         </div>
         <SpeakButton
           text={card.columns.flat().join(', ')}
@@ -248,11 +260,11 @@ export const WordBankCard: React.FC<WordBankProps> = ({
         />
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
         {card.columns.map((col, ci) => (
           <div
             key={ci}
-            className={`rounded-2xl border p-2 space-y-1.5 ${COL_STYLES[ci % COL_STYLES.length]}`}
+            className={`rounded-[22px] border-2 p-2.5 space-y-2 ${COL_STYLES[ci % COL_STYLES.length]}`}
           >
             {col.map((word, wi) => {
               const key = `${ci}-${wi}`;
@@ -266,8 +278,10 @@ export const WordBankCard: React.FC<WordBankProps> = ({
                     playChime('tap');
                     speakText(word, lang, onToast);
                   }}
-                  className={`w-full rounded-xl px-2 py-2 text-center text-sm font-extrabold transition cursor-pointer ${
-                    read ? 'bg-white shadow-sm ring-1 ring-[#1b7a45]' : 'hover:bg-white/75'
+                  className={`min-h-[42px] w-full rounded-xl px-2 py-2 text-center text-sm font-extrabold transition active:scale-95 cursor-pointer ${
+                    read
+                      ? 'bg-white shadow-sm ring-2 ring-[#1b7a45] text-[#145a32]'
+                      : 'bg-white/65 hover:bg-white text-[#17302b]'
                   }`}
                 >
                   {renderWord(word)}
@@ -279,7 +293,7 @@ export const WordBankCard: React.FC<WordBankProps> = ({
       </div>
 
       {card.bottomSentences && card.bottomSentences.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {card.bottomSentences.map((line, idx) => (
             <button
               key={idx}
@@ -288,9 +302,10 @@ export const WordBankCard: React.FC<WordBankProps> = ({
                 playChime('tap');
                 speakText(line, lang, onToast);
               }}
-              className="rounded-xl border border-[#d6e8dc] bg-[#fffdf7] px-3.5 py-2.5 text-sm font-extrabold text-[#17302b] hover:bg-[#fff3cc] cursor-pointer"
+              className="flex min-h-[46px] items-center justify-between gap-2 rounded-2xl border-2 border-[#e6d6ae] bg-[#fffdf5] px-3.5 py-2.5 text-left text-sm font-extrabold text-[#17302b] hover:bg-[#fff3cc] cursor-pointer"
             >
-              {line}
+              <span>{line}</span>
+              <Volume2 className="h-4 w-4 shrink-0 text-[#9a6700]" aria-hidden="true" />
             </button>
           ))}
         </div>
@@ -299,7 +314,7 @@ export const WordBankCard: React.FC<WordBankProps> = ({
       <button
         type="button"
         onClick={onComplete}
-        className="w-full rounded-2xl bg-[#1b7a45] py-3 text-sm font-extrabold text-white shadow-[0_4px_0_#11522e] active:translate-y-0.5 cursor-pointer"
+        className="w-full min-h-[50px] rounded-2xl bg-[#1b7a45] py-3 text-sm sm:text-base font-extrabold text-white shadow-[0_4px_0_#11522e] active:translate-y-0.5 transition cursor-pointer"
       >
         {isDone ? '✅ పూర్తయింది' : 'అన్ని పదాలు చదివాను ⭐'}
       </button>
@@ -327,9 +342,9 @@ export const WriteCreateCard: React.FC<WriteCreateProps> = ({
 
   return (
     <div className="space-y-5">
-      <div>
+      <div className="rounded-2xl border border-[#cce4d6] bg-[#f2faf5] p-3.5">
         <h3 className="text-lg font-extrabold text-[#17302b]">{card.title}</h3>
-        <p className="text-xs font-medium text-[#4f6a5c] mt-0.5">{card.writeInstruction}</p>
+        <p className="text-xs font-semibold text-[#476657] mt-0.5">{card.writeInstruction}</p>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -341,10 +356,10 @@ export const WriteCreateCard: React.FC<WriteCreateProps> = ({
               setLetterIdx(idx);
               speakText(ch, lang, onToast);
             }}
-            className={`rounded-xl px-4 py-2 text-lg font-extrabold transition cursor-pointer min-w-[52px] ${
+            className={`min-h-[48px] min-w-[54px] rounded-2xl px-4 py-2 text-xl font-extrabold transition active:translate-y-0.5 cursor-pointer ${
               idx === letterIdx
-                ? 'bg-[#1b7a45] text-white'
-                : 'border border-[#cbe4d4] bg-white text-[#17302b] hover:bg-[#e6f4ea]'
+                ? 'bg-[#1b7a45] text-white shadow-[0_3px_0_#11522e]'
+                : 'border-2 border-[#cbe4d4] bg-white text-[#17302b] shadow-[0_3px_0_#dcece2] hover:bg-[#e6f4ea]'
             }`}
           >
             {ch}
@@ -356,7 +371,7 @@ export const WriteCreateCard: React.FC<WriteCreateProps> = ({
         key={`tb-trace-${activeLetter}`}
         guideText={activeLetter}
         label={`వేలితో దిద్దండి: ${activeLetter}`}
-        height={200}
+        height={210}
         requireCoverage={0.18}
         onComplete={() => {
           if (letterIdx < card.letters.length - 1) {
@@ -369,27 +384,29 @@ export const WriteCreateCard: React.FC<WriteCreateProps> = ({
       />
 
       {/* Creativity coloring reference */}
-      <div className="rounded-2xl border border-[#d6e8dc] bg-[#fffdf7] p-4 space-y-3">
+      <div className="rounded-[24px] border-2 border-[#d4e7dc] bg-[#fffdf7] p-4 space-y-3">
         <h4 className="text-sm font-extrabold text-[#1b7a45]">{card.creativityTitle}</h4>
-        <p className="text-xs text-[#3b5749]">{card.creativityInstruction}</p>
+        <p className="text-xs font-semibold text-[#3b5749]">{card.creativityInstruction}</p>
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-xl border border-[#e3efe7] bg-white p-2 text-center">
+          <div className="rounded-2xl border-2 border-[#e3efe7] bg-white p-2 text-center">
             <img
               src={assetUrl(card.colorRefImage)}
               alt="రంగు నమూనా"
               referrerPolicy="no-referrer"
-              className="mx-auto h-40 w-full object-contain"
+              className="mx-auto h-40 w-full object-contain rounded-xl"
             />
-            <span className="mt-1 block text-[11px] font-bold text-[#4f6a5c]">నమూనా</span>
+            <span className="mt-1 block text-[11px] font-extrabold text-[#4f6a5c]">నమూనా</span>
           </div>
-          <div className="rounded-xl border border-[#e3efe7] bg-white p-2 text-center">
+          <div className="rounded-2xl border-2 border-[#e3efe7] bg-white p-2 text-center">
             <img
               src={assetUrl(card.outlineImage)}
               alt="రంగు వేయడానికి చిత్రం"
               referrerPolicy="no-referrer"
-              className="mx-auto h-40 w-full object-contain"
+              className="mx-auto h-40 w-full object-contain rounded-xl"
             />
-            <span className="mt-1 block text-[11px] font-bold text-[#4f6a5c]">పుస్తకంలో రంగు వేయండి</span>
+            <span className="mt-1 block text-[11px] font-extrabold text-[#4f6a5c]">
+              పుస్తకంలో రంగు వేయండి
+            </span>
           </div>
         </div>
       </div>
@@ -404,9 +421,9 @@ export const WriteCreateCard: React.FC<WriteCreateProps> = ({
                 playChime('tap');
                 speakText(card.tongueTwister!.join(' '), lang, onToast);
               }}
-              className="rounded-2xl border border-[#e6c982] bg-[#fff8e4] p-3.5 text-left space-y-1 cursor-pointer hover:bg-[#fff1c4]"
+              className="rounded-[22px] border-2 border-[#ebd08a] bg-[#fff8e4] p-4 text-left space-y-1 cursor-pointer hover:bg-[#fff0c2]"
             >
-              <p className="text-xs font-extrabold text-[#6d4900]">{card.tongueTwisterTitle}</p>
+              <p className="text-xs font-extrabold text-[#7d5200]">{card.tongueTwisterTitle}</p>
               {card.tongueTwister.map((line, i) => (
                 <p key={i} className="text-sm font-extrabold text-[#17302b]">
                   {line}
@@ -415,7 +432,7 @@ export const WriteCreateCard: React.FC<WriteCreateProps> = ({
             </button>
           )}
           {card.knowText && (
-            <div className="rounded-2xl border border-[#cde3d5] bg-[#f6fbf7] p-3.5 space-y-1">
+            <div className="rounded-[22px] border-2 border-[#cde3d5] bg-[#f4fbf6] p-4 space-y-1">
               <p className="text-xs font-extrabold text-[#1b7a45]">{card.knowTitle}</p>
               <p className="text-sm font-bold text-[#17302b]">{card.knowText}</p>
             </div>
@@ -426,7 +443,7 @@ export const WriteCreateCard: React.FC<WriteCreateProps> = ({
       <button
         type="button"
         onClick={onComplete}
-        className="w-full rounded-2xl bg-[#1b7a45] py-3 text-sm font-extrabold text-white shadow-[0_4px_0_#11522e] active:translate-y-0.5 cursor-pointer"
+        className="w-full min-h-[50px] rounded-2xl bg-[#1b7a45] py-3 text-sm sm:text-base font-extrabold text-white shadow-[0_4px_0_#11522e] active:translate-y-0.5 transition cursor-pointer"
       >
         {isDone ? '✅ పూర్తయింది' : 'రాశాను & చదివాను ⭐'}
       </button>
