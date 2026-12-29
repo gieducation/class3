@@ -142,7 +142,11 @@ export const PWAShareButton: React.FC<{iconOnly?: boolean}> = ({iconOnly = false
   const handleShare = async () => {
     try {
       if (navigator.share) {
-        await navigator.share({title: `${BRAND.appName} — ${BRAND.appSubtitle}`, url: shareUrl});
+        await navigator.share({
+          title: `${BRAND.appName} – ${BRAND.appSubtitle}`,
+          text: 'MPMPS School Dagguluru offline-first PWA for AP SCERT Class 3 (తెలుగు, English, Maths, EVS) Textbook and Workbook.',
+          url: shareUrl,
+        });
         return;
       }
     } catch (error) {
