@@ -1,0 +1,6 @@
+{
+  "name": "డిజిటల్ మన బడి – Class 3 Subject Studio Preview",
+  "description": "Interactive full-screen, kid-friendly redesign preview for Class 3 Digital Books subjects (Telugu, English, Maths, EVS) with footer-hidden focus mode and before/after comparison.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
