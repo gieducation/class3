@@ -380,14 +380,12 @@ export function getAvailableVoices(lang: 'te-IN' | 'en-IN'): SpeechSynthesisVoic
 
 function getBestVoice(lang: 'te-IN' | 'en-IN'): SpeechSynthesisVoice | undefined {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return undefined;
-  const available = getAvailableVoices(lang);
-  if (available.length === 0) return undefined;
   const preferredUri = getPreferredVoiceURI(lang);
   if (preferredUri) {
-    const manual = available.find((v) => v.voiceURI === preferredUri);
+    const manual = window.speechSynthesis.getVoices().find((v) => v.voiceURI === preferredUri);
     if (manual) return manual;
   }
-  return available[0];
+  return getAvailableVoices(lang)[0];
 }
 
 export function getBestVoiceLabel(lang: 'te-IN' | 'en-IN'): string {
@@ -397,20 +395,101 @@ export function getBestVoiceLabel(lang: 'te-IN' | 'en-IN'): string {
 }
 
 export function normalizeSpeechText(rawText: string, lang: 'te-IN' | 'en-IN'): string {
-  // Clean poetic markers that TTS often reads awkwardly in rhymes, songs & padyalu.
-  let out = rawText
-    .replace(/॥[^॥]*॥/g, '. ')
-    .replace(/[।॥]/g, '. ')
-    .replace(/\s*\/\s*/g, ', ')
-    .replace(/\s*·\s*/g, ', ');
+  const isTe = lang.startsWith('te');
 
-  if (!lang.startsWith('te')) return out;
-  return out
-    .replace(/\+/g, ' ప్లస్ ')
-    .replace(/[−–]/g, ' మైనస్ ')
-    .replace(/×/g, ' ఇంటూ ')
-    .replace(/÷/g, ' భాగించు ')
-    .replace(/=/g, ' సమానం ');
+  // 1. Strip decorative emojis, pictographs, variation selectors, and ZWJ.
+  let out = rawText.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, ' ');
+
+  // 2. Clean poetic section markers & dandas used in rhymes, songs & padyalu.
+  out = out.replace(/॥[^॥]*॥/g, '. ').replace(/[।॥]/g, '. ');
+
+  // 3. Strip parenthesized lifespan dates except in Maths date/leap-year/birthday word problems.
+  const isDateProblem =
+    /\b(?:leap|birthday|born|passed\s+away|lived|years?)\b|లీపు|పుట్టినరోజు|జీవితకాలం/i.test(out);
+  if (!isDateProblem) {
+    out = out
+      .replace(
+        /\(\s*\d{1,2}[-/.]\d{1,2}[-/.]\d{4}\s*[-–—]\s*\d{1,2}[-/.]\d{1,2}[-/.]\d{4}\s*\)/g,
+        ' ',
+      )
+      .replace(
+        /\(\s*\d{1,2}\s+[A-Za-z]{3,12}\s+\d{4}\s*[-–—]\s*\d{1,2}\s+[A-Za-z]{3,12}\s+\d{4}\s*\)/gi,
+        ' ',
+      )
+      .replace(/\(\s*\d{4}\s*[-–—]\s*\d{4}\s*\)/g, ' ');
+  }
+
+  // 4. Strip parenthesized textbook/workbook page references.
+  out = out.replace(
+    /\(\s*(?:(?:TB|WB)\s*(?:pp?\.?|pages?|పేజీలు|పేజీ|పే\.?)?\s*\d+(?:\s*[-–—]\s*\d+)?(?:\s*[·•,;&/]\s*)?|(?:pp?\.?|pages?|పేజీలు|పేజీ|పే\.?)\s*\d+(?:\s*[-–—]\s*\d+)?(?:\s*[·•,;&/]\s*)?)+\)/gi,
+    ' ',
+  );
+
+  // 5. Strip bare page references (TB/WB + number/range, and standalone page(s)/pp./p./పేజీ(లు)/పే.).
+  out = out
+    .replace(/\b(?:TB|WB)\s*(?:(?:pp?\.?|pages?|పేజీలు|పేజీ|పే\.?)\s*)?\d+(?:\s*[-–—]\s*\d+)?\b/gi, ' ')
+    .replace(
+      /(?<![A-Za-z0-9\u0C00-\u0C7F])(?:pages?|pp\.?|పేజీలు|పేజీ|పే\.?)\s*\d+(?:\s*[-–—]\s*\d+)?(?![A-Za-z0-9\u0C00-\u0C7F])/gi,
+      ' ',
+    )
+    .replace(
+      /(?<![A-Za-z0-9\u0C00-\u0C7F])p\.\s*\d+(?:\s*[-–—]\s*\d+)?(?![A-Za-z0-9\u0C00-\u0C7F])/gi,
+      ' ',
+    );
+
+  // 6. Strip AP SCERT outcome codes & Roman sub-part tags.
+  out = out
+    .replace(/\(\s*(?:CG|LO)\s*-?\s*\d+(?:\.\d+)*\s*\)/gi, ' ')
+    .replace(
+      /\(\s*(?:X|IX|VIII|VII|VI|V|IV|III|II|I)(?:\s*(?:&|,|and|–|-)\s*(?:X|IX|VIII|VII|VI|V|IV|III|II|I))*\s*\)/g,
+      ' ',
+    );
+
+  // 7. Strip worksheet / check point / exercise / activity code prefixes while keeping topic text.
+  out = out
+    .replace(/^\s*Worksheet\s+\d+(?:\.\d+)*\s*(?:[:.\-–—·•|]\s*)?/i, '')
+    .replace(/^\s*సాధనపత్రం\s*[-–—]?\s*\d+(?:\.\d+)*\s*(?:[:.\-–—·•|]\s*)?/, '')
+    .replace(/^\s*Check\s*Point\s*(?:[-–—]\s*)?\d+(?:\.\d+)*\s*(?:[:.\-–—·•|]\s*)?/i, '')
+    .replace(/^\s*Ex\s*[-–—]?\s*\d+\s*(?:Q\s*\.?\s*\d+)?\s*(?:[:.\-–—·•|]\s*)?/i, '')
+    .replace(/^\s*Q\s*\d+\s*[:.)\-–—]\s*/i, '')
+    .replace(/\s*&\s*Activity\s+\d+\b/gi, ' ')
+    .replace(/^\s*Activity\s+\d+\s*[:.\-–—]\s*/i, '')
+    .replace(/\bActivity\s+\d+\s*:\s*/gi, ' ');
+
+  // 8. Fill-in-the-blank underscores & ellipses.
+  out = out
+    .replace(/_{2,}/g, isTe ? ' ఖాళీ ' : ' blank ')
+    .replace(/…|\.{3,}/g, ', ');
+
+  // 9. Turn visual separators & spaced title dashes into natural pauses.
+  out = out
+    .replace(/\s*[/|·•→←↔⇒]\s*/g, ', ')
+    .replace(/\s+[–—]\s+/g, ', ');
+
+  // 10. Turn " & " into natural conjunction.
+  out = out.replace(/\s+&\s+/g, isTe ? ' మరియు ' : ' and ');
+
+  // 11. Verbalize math symbols in BOTH languages (U+2212 minus ONLY — never en-dash '–').
+  out = out
+    .replace(/\+/g, isTe ? ' ప్లస్ ' : ' plus ')
+    .replace(/\u2212/g, isTe ? ' మైనస్ ' : ' minus ')
+    .replace(/×/g, isTe ? ' ఇంటూ ' : ' times ')
+    .replace(/÷/g, isTe ? ' భాగించు ' : ' divided by ')
+    .replace(/=/g, isTe ? ' సమానం ' : ' equals ');
+
+  // 12. Clean empty brackets, duplicate punctuation, spacing, and stray leading/trailing separators.
+  out = out
+    .replace(/\(\s*\)|\[\s*\]/g, ' ')
+    .replace(/[^\S\r\n]+([,.!?;:])/g, '$1')
+    .replace(/,\s*([.!?])/g, '$1')
+    .replace(/([.!?])\s*,/g, '$1 ')
+    .replace(/([,;:])(?:\s*[,;:])+/g, '$1')
+    .replace(/\.{2,}/g, '.')
+    .replace(/[^\S\r\n]+/g, ' ')
+    .replace(/^[\s,;:–—\-·•|/]+|[\s,;–—\-·•|/]+$/g, '')
+    .trim();
+
+  return out;
 }
 
 function attachGlobalLifecycleListeners(): void {
@@ -499,6 +578,12 @@ function speakChunkAt(index: number, activeSession: number): void {
     return;
   }
 
+  const cleanedChunk = normalizeSpeechText(chunks[index], currentLang);
+  if (!cleanedChunk) {
+    speakChunkAt(index + 1, activeSession);
+    return;
+  }
+
   const synth = window.speechSynthesis;
   const match = getBestVoice(currentLang);
   currentChunk = index;
@@ -514,7 +599,7 @@ function speakChunkAt(index: number, activeSession: number): void {
   });
 
   try {
-    const utter = new SpeechSynthesisUtterance(chunks[index]);
+    const utter = new SpeechSynthesisUtterance(cleanedChunk);
     utter.lang = match ? match.lang : currentLang;
     if (match) utter.voice = match;
     utter.rate = getTtsRateFor(currentRate);
