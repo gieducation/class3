@@ -5,9 +5,11 @@ import {TracingCanvas} from '../components/TracingCanvas';
 import {BiSpeakButton, BiText} from '../components/BiText';
 import {MediumSwitch} from '../components/MediumSwitch';
 import {SpeakButton} from '../components/SpeakButton';
+import {SuriCheerSticker} from '../components/SuriCheerSticker';
 import {BrandCompactFooter} from '../components/brand/SignatureFooter';
 import {useMedium} from '../hooks/useMedium';
 import {biPlain, biSpeak} from '../lib/bilingual';
+import {cleanKidTitle} from '../lib/kidFriendlyText';
 import {SUBJECT_THEMES} from '../lib/subjectThemes';
 import {
   NumberBondsGame,
@@ -77,16 +79,36 @@ export const UnitPlayerView: React.FC<UnitPlayerViewProps> = ({
   const stepKey = `${lesson.id}:${step.id}`;
   const isDone = !!completedMap[stepKey];
 
+  const wbDoneCount = lesson.steps.filter((s) => completedMap[`${lesson.id}:${s.id}`]).length;
+  const allWbDone = lesson.steps.length > 0 && wbDoneCount >= lesson.steps.length;
+
   const completeCurrent = () => {
+    const firstTime = !isDone;
     onMarkStepDone(stepKey);
     const useTe = isBilingualSubject ? medium === 'te' : lesson.lang === 'te-IN';
-    onToast(useTe ? 'శభాష్! ⭐ నక్షత్రం గెలిచావు!' : 'Great job! ⭐ Star earned!');
+    if (firstTime) {
+      playChime('star');
+      const willFinish = wbDoneCount + 1 >= lesson.steps.length;
+      onToast(
+        willFinish
+          ? useTe
+            ? 'అభినందనలు! అన్ని ఆటలు పూర్తి చేసావు! 🎉⭐'
+            : 'Hurray! All Work Book games done! 🎉⭐'
+          : useTe
+            ? 'శభాష్! ⭐ నక్షత్రం గెలిచావు!'
+            : 'Great job! ⭐ Star earned!',
+      );
+    } else {
+      playChime('tap');
+      onToast(useTe ? '✅ ఇది ఇప్పటికే పూర్తయింది!' : '✅ Already completed!');
+    }
   };
 
   const goNext = () => {
     if (stepIdx < lesson.steps.length - 1) {
       setStepIdx((i) => i + 1);
       setTraceWordIdx(0);
+      window.scrollTo({top: 0, behavior: 'smooth'});
       playChime('tap');
     } else {
       onBack();
@@ -377,7 +399,7 @@ export const UnitPlayerView: React.FC<UnitPlayerViewProps> = ({
                 <h3 className="text-lg font-extrabold text-[#17302b]">{b.title}</h3>
                 <p className="text-xs font-medium text-[#4f6a5c] mt-0.5">{b.instruction}</p>
               </div>
-              <SpeakButton text={currentWord.text} lang={lesson.lang} size="sm" />
+              <SpeakButton text={currentWord.text} lang={lesson.lang} size="sm" onToast={onToast} />
             </div>
 
             <div className="flex flex-wrap gap-2">
@@ -552,11 +574,11 @@ export const UnitPlayerView: React.FC<UnitPlayerViewProps> = ({
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[720px] flex-1 px-3 pt-[64px] pb-[108px] space-y-4">
-        {/* Lesson pages indicator + compact Medium Switch */}
+      <main className="mx-auto w-full max-w-[720px] flex-1 px-3 pt-[62px] pb-[108px] space-y-3.5">
+        {/* Quiet lesson label + compact Medium Switch */}
         <div className="flex items-center justify-between gap-2 px-1">
-          <p className="text-[11px] font-extrabold text-[#1b7a45] truncate">
-            {lesson.number} · {mode === 'tb' && textbookLesson ? textbookLesson.pages : lesson.pages}
+          <p className="text-xs font-bold text-[#4a6658] truncate">
+            {lesson.number} · {lesson.month}
           </p>
           {isBilingualSubject && <MediumSwitch compact />}
         </div>
@@ -619,27 +641,27 @@ export const UnitPlayerView: React.FC<UnitPlayerViewProps> = ({
         />
       ) : (
         <>
-          {/* Playful Work Book Step Journey Bar */}
-          <div className={`rounded-[22px] border-2 bg-white p-3 space-y-2.5 ${theme.frameBorder}`}>
+          {/* Compact Work Book Game Strip */}
+          <div className="space-y-2 px-0.5">
             <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
               <span className={theme.accentText}>
                 {isBilingualSubject && medium === 'en'
-                  ? `Work Book Journey · Game ${stepIdx + 1} of ${lesson.steps.length}`
-                  : `Work Book ప్రయాణం · ఆట ${stepIdx + 1} / ${lesson.steps.length}`}
+                  ? `Game ${stepIdx + 1} of ${lesson.steps.length}`
+                  : `ఆట ${stepIdx + 1} / ${lesson.steps.length}`}
               </span>
-              <span className="rounded-full bg-[#fff5d6] px-2.5 py-0.5 text-[11px] font-extrabold text-[#5c3e00] tabular-nums whitespace-nowrap">
+              <span className="text-[11px] font-extrabold text-[#5c3e00] tabular-nums whitespace-nowrap">
                 ⭐ {lessonWbDone}/{lesson.steps.length}
               </span>
             </div>
 
-            <div className={`h-2.5 w-full overflow-hidden rounded-full ${theme.progressTrack}`}>
+            <div className={`h-2 w-full overflow-hidden rounded-full ${theme.progressTrack}`}>
               <div
                 className={`h-full rounded-full transition-all duration-300 ${theme.progressFill}`}
                 style={{width: `${lessonWbPct}%`}}
               />
             </div>
 
-            <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+            <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
               {lesson.steps.map((s, i) => {
                 const active = i === stepIdx;
                 const done = !!completedMap[`${lesson.id}:${s.id}`];
@@ -652,17 +674,17 @@ export const UnitPlayerView: React.FC<UnitPlayerViewProps> = ({
                       setTraceWordIdx(0);
                       playChime('tap');
                     }}
-                    className={`shrink-0 inline-flex min-h-[44px] items-center gap-1.5 rounded-2xl border-2 px-3.5 py-2 text-xs font-extrabold transition whitespace-nowrap cursor-pointer ${
+                    className={`shrink-0 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold transition whitespace-nowrap cursor-pointer ${
                       active
-                        ? `${theme.pillActive} ${theme.pillActiveShadow} -translate-y-0.5`
+                        ? `${theme.pillActive} shadow-sm`
                         : done
                           ? theme.pillDone
                           : theme.pillIdle
                     }`}
                   >
-                    <span className="text-base leading-none">{done ? '⭐' : s.emoji}</span>
+                    <span className="text-sm leading-none">{done ? '⭐' : s.emoji}</span>
                     <span>
-                      <BiText text={s.label} inline />
+                      <BiText text={cleanKidTitle(s.label)} inline />
                     </span>
                   </button>
                 );
@@ -670,18 +692,40 @@ export const UnitPlayerView: React.FC<UnitPlayerViewProps> = ({
             </div>
           </div>
 
+          {/* Joyful Celebration Banner when all Work Book games are complete */}
+          {allWbDone && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[24px] border-2 border-[#f0c746] bg-gradient-to-r from-[#fff6cf] via-[#fffdf4] to-[#e9f8ee] p-3.5 shadow-sm animate-pop-in">
+              <SuriCheerSticker
+                message={
+                  isBilingualSubject && medium === 'en'
+                    ? 'Hurray! Work Book complete! 🎉'
+                    : 'అభినందనలు! ఆటలన్నీ పూర్తి! 🎉'
+                }
+                tone="celebrate"
+                className="justify-start flex-1 min-w-0"
+              />
+              <button
+                type="button"
+                onClick={onBack}
+                className="shrink-0 inline-flex min-h-[42px] items-center rounded-2xl bg-[#2466a8] px-4 py-2 text-xs font-extrabold text-white shadow-[0_3px_0_#164473] active:translate-y-0.5 cursor-pointer whitespace-nowrap"
+              >
+                {isBilingualSubject && medium === 'en' ? 'All Lessons →' : 'పాఠాలకు →'}
+              </button>
+            </div>
+          )}
+
           {/* Active Game Card */}
           <section
-            className={`rounded-[28px] border-2 bg-white p-4 sm:p-5 ${theme.frameBorder} ${theme.frameShadow}`}
+            className={`rounded-[26px] border-2 bg-white p-4 sm:p-5 ${theme.frameBorder} ${theme.frameShadow}`}
           >
-            {renderBlock()}
+            <div key={step.id}>{renderBlock()}</div>
 
             <div className="mt-5 flex flex-wrap items-center justify-between gap-2.5 border-t-2 border-[#edf3ef] pt-4">
               <button
                 type="button"
                 disabled={stepIdx === 0}
                 onClick={goPrev}
-                className="inline-flex min-h-[46px] items-center gap-1 rounded-2xl border-2 border-[#d4e5db] bg-[#f6fbf7] px-3.5 py-2 text-xs font-extrabold text-[#2b5240] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#e6f4ea] cursor-pointer whitespace-nowrap"
+                className="inline-flex min-h-[48px] items-center gap-1 rounded-2xl bg-[#2466a8] px-4 py-2 text-xs sm:text-sm font-extrabold text-white shadow-[0_3px_0_#164473] disabled:opacity-35 disabled:cursor-not-allowed active:translate-y-0.5 cursor-pointer whitespace-nowrap"
               >
                 <ChevronLeft className="h-4 w-4 shrink-0" />
                 <span>{isBilingualSubject && medium === 'en' ? 'Back' : 'వెనక్కి'}</span>
@@ -694,7 +738,7 @@ export const UnitPlayerView: React.FC<UnitPlayerViewProps> = ({
               <button
                 type="button"
                 onClick={goNext}
-                className="inline-flex min-h-[46px] items-center gap-1 rounded-2xl bg-[#ffc83d] px-4 py-2 text-xs sm:text-sm font-extrabold text-[#3c2a00] shadow-[0_3px_0_#d19a11] active:translate-y-0.5 cursor-pointer whitespace-nowrap"
+                className="inline-flex min-h-[48px] items-center gap-1 rounded-2xl bg-[#1b7a45] px-4 py-2 text-xs sm:text-sm font-extrabold text-white shadow-[0_3px_0_#11522e] active:translate-y-0.5 cursor-pointer whitespace-nowrap"
               >
                 <span>
                   {stepIdx < lesson.steps.length - 1

@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Volume2, Square, X} from 'lucide-react';
 import {BRAND} from '../../lib/brand';
-import {speakText, stopSpeech} from '../../lib/audio';
+import {getSpeechSnapshot, isAppMuted, speakText, stopSpeech} from '../../lib/audio';
 import {useSpeechState} from '../../hooks/useSpeechState';
 
 type GuidePage = 'home'|'books'|'telugu'|'english'|'maths'|'evs'|'lesson'|'front-matter'|'misconceptions'|'desageethalu'|'profile';
@@ -41,7 +41,7 @@ export function SuriSubbuGuide({page, onHide}: {page: GuidePage; onHide: () => v
   useEffect(() => {
     setOpen(false);
     if (!moved.current) setPos(initial());
-    return () => { if (speech.sourceId === 'suri-subbu-guide') stopSpeech(); };
+    return () => { if (getSpeechSnapshot().sourceId === 'suri-subbu-guide') stopSpeech(); };
   }, [page]);
   useEffect(() => {
     if (!open) return;
@@ -104,8 +104,23 @@ export function SuriSubbuGuide({page, onHide}: {page: GuidePage; onHide: () => v
           className="mt-3 w-full rounded-xl border border-[#d9b363] bg-white px-3 py-2 text-sm font-bold text-[#795719]">
           సహాయ చిహ్నాన్ని దాచు
         </button>
-        <button type="button" onClick={() => active ? stopSpeech() : speakText(lines.join('\n\n'), page === 'english' ? 'en-IN' : 'te-IN', undefined, {sourceId:'suri-subbu-guide'})}
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#1b7a45] px-4 py-3 font-bold text-white">
+        <button type="button" onClick={() => {
+            if (active) {
+              stopSpeech();
+              return;
+            }
+            if (isAppMuted()) {
+              window.dispatchEvent(new CustomEvent('dmb-toast', {detail: 'ముందుగా పైన స్పీకర్ ఆన్ చేయండి.'}));
+              return;
+            }
+            speakText(
+              lines.join('\n\n'),
+              page === 'english' ? 'en-IN' : 'te-IN',
+              (msg) => window.dispatchEvent(new CustomEvent('dmb-toast', {detail: msg})),
+              {sourceId: 'suri-subbu-guide'},
+            );
+          }}
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#1b7a45] px-4 py-3 font-bold text-white shadow-[0_3px_0_#11522e] active:translate-y-0.5 cursor-pointer">
           {active ? <Square size={18}/> : <Volume2 size={20}/>} {active ? 'ఆపండి' : 'విని తెలుసుకోండి'}
         </button>
       </section>

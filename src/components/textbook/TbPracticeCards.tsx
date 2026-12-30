@@ -2,9 +2,11 @@ import {Volume2} from 'lucide-react';
 import React, {useState} from 'react';
 import {assetUrl} from '../../lib/assetUrl';
 import {playChime, speakText} from '../../lib/audio';
+import {cleanKidTitle} from '../../lib/kidFriendlyText';
 import type {AppLang} from '../../types/curriculum';
 import type {TextbookCard} from '../../types/textbook';
-import {SpeakButton} from '../SpeakButton';
+import {KidVoiceBar} from '../KidVoiceBar';
+import {SuriCheerSticker} from '../SuriCheerSticker';
 import {TracingCanvas} from '../TracingCanvas';
 
 type LetterGridProps = {
@@ -154,21 +156,23 @@ export const PictureWordsCard: React.FC<PictureWordsProps> = ({
   isDone,
   onToast,
 }) => {
+  const allWordsSpeech = card.items.map((x) => x.word).join('\n');
+  const titleClean = cleanKidTitle(card.title);
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-2 rounded-2xl border border-[#cce4d6] bg-[#f2faf5] p-3.5">
-        <div>
-          <h3 className="text-lg font-extrabold text-[#17302b]">{card.title}</h3>
-          <p className="text-xs font-semibold text-[#476657] mt-0.5">{card.instruction}</p>
-        </div>
-        <SpeakButton
-          text={card.items.map((x) => x.word).join(', ')}
-          lang={lang}
-          onToast={onToast}
-          size="sm"
-          showSpeed
-        />
+      <div className="rounded-2xl border border-[#cce4d6] bg-[#f2faf5] p-3.5">
+        <h3 className="font-display text-lg font-extrabold text-[#17302b]">{titleClean}</h3>
+        <p className="text-xs font-semibold text-[#476657] mt-0.5">{card.instruction}</p>
       </div>
+
+      <KidVoiceBar
+        sourceId={`picture-words-${card.title}`}
+        text={allWordsSpeech}
+        lang={lang}
+        labelTe="అన్ని పదాలు వినిపించు"
+        labelEn="Listen to All Words"
+        onToast={onToast}
+      />
 
       <div className="grid grid-cols-2 gap-3.5">
         {card.items.map((item, i) => (
@@ -195,10 +199,15 @@ export const PictureWordsCard: React.FC<PictureWordsProps> = ({
         ))}
       </div>
 
+      <SuriCheerSticker
+        message={isDone ? 'శభాష్! సూపర్! ⭐' : 'బొమ్మపై నొక్కి పదం వినండి!'}
+        tone={isDone ? 'celebrate' : 'cheer'}
+      />
+
       <button
         type="button"
         onClick={onComplete}
-        className="w-full min-h-[50px] rounded-2xl bg-[#1b7a45] py-3 text-sm sm:text-base font-extrabold text-white shadow-[0_4px_0_#11522e] active:translate-y-0.5 transition cursor-pointer"
+        className="w-full min-h-[52px] rounded-2xl bg-[#1b7a45] py-3 text-sm sm:text-base font-extrabold text-white shadow-[0_4px_0_#11522e] active:translate-y-0.5 transition cursor-pointer"
       >
         {isDone ? '✅ పూర్తయింది' : 'పదాలు చదివాను ⭐'}
       </button>
@@ -246,19 +255,21 @@ export const WordBankCard: React.FC<WordBankProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-2 rounded-2xl border border-[#cce4d6] bg-[#f2faf5] p-3.5">
-        <div>
-          <h3 className="text-lg font-extrabold text-[#17302b]">{card.title}</h3>
-          <p className="text-xs font-semibold text-[#476657] mt-0.5">{card.instruction}</p>
-        </div>
-        <SpeakButton
-          text={card.columns.flat().join(', ')}
-          lang={lang}
-          onToast={onToast}
-          size="sm"
-          showSpeed
-        />
+      <div className="rounded-2xl border border-[#cce4d6] bg-[#f2faf5] p-3.5">
+        <h3 className="font-display text-lg font-extrabold text-[#17302b]">
+          {cleanKidTitle(card.title)}
+        </h3>
+        <p className="text-xs font-semibold text-[#476657] mt-0.5">{card.instruction}</p>
       </div>
+
+      <KidVoiceBar
+        sourceId={`word-bank-${card.title}`}
+        text={card.columns.flat().join(', ')}
+        lang={lang}
+        labelTe="పదాలు అన్నీ వినిపించు"
+        labelEn="Listen to All Words"
+        onToast={onToast}
+      />
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
         {card.columns.map((col, ci) => (
@@ -311,10 +322,15 @@ export const WordBankCard: React.FC<WordBankProps> = ({
         </div>
       )}
 
+      <SuriCheerSticker
+        message={isDone ? 'శభాష్! అన్ని పదాలు చదివావ్! ⭐' : 'ప్రతి పదంపై నొక్కి వినండి!'}
+        tone={isDone ? 'celebrate' : 'cheer'}
+      />
+
       <button
         type="button"
         onClick={onComplete}
-        className="w-full min-h-[50px] rounded-2xl bg-[#1b7a45] py-3 text-sm sm:text-base font-extrabold text-white shadow-[0_4px_0_#11522e] active:translate-y-0.5 transition cursor-pointer"
+        className="w-full min-h-[52px] rounded-2xl bg-[#1b7a45] py-3 text-sm sm:text-base font-extrabold text-white shadow-[0_4px_0_#11522e] active:translate-y-0.5 transition cursor-pointer"
       >
         {isDone ? '✅ పూర్తయింది' : 'అన్ని పదాలు చదివాను ⭐'}
       </button>
