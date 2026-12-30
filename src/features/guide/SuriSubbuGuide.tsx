@@ -101,16 +101,16 @@ const clamp = (p: Point): Point => {
   if (typeof window === 'undefined') return p;
   return {
     x: Math.max(8, Math.min(window.innerWidth - SIZE - 8, p.x)),
-    y: Math.max(60, Math.min(window.innerHeight - SIZE - 52, p.y)),
+    y: Math.max(60, Math.min(window.innerHeight - SIZE - 112, p.y)),
   };
 };
 
 const initial = (): Point => {
   if (typeof window === 'undefined') return {x: 300, y: 500};
-  const rect = document.getElementById('suri-signature-strip')?.getBoundingClientRect();
+  const rect = document.getElementById('suri-guide-footer')?.getBoundingClientRect();
   return clamp({
     x: window.innerWidth - SIZE - 12,
-    y: rect ? rect.top + (rect.height - SIZE) / 2 : window.innerHeight - SIZE - 56,
+    y: rect ? rect.top - SIZE - 10 : window.innerHeight - SIZE - 112,
   });
 };
 

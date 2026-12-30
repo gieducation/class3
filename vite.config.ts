@@ -12,6 +12,23 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'generate-pwa-service-worker',
+        apply: 'build',
+        generateBundle(_options, bundle) {
+          const precache = Object.keys(bundle).filter((file) => /\.(?:js|css)$/.test(file)).map((file) => `${base}${file}`);
+          const worker = [
+            `const CACHE_PREFIX = 'dmb-class3-';` ,
+            `const CACHE_NAME = CACHE_PREFIX + '${Date.now().toString(36)}';`,
+            `const BASE_URL = '${base}';`,
+            `const PRECACHE = [BASE_URL, ...${JSON.stringify(precache)}, BASE_URL + 'manifest.webmanifest'];`,
+            `self.addEventListener('install', (event) => event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting())));`,
+            `self.addEventListener('activate', (event) => event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map((key) => caches.delete(key)))).then(() => self.clients.claim())));`,
+            `self.addEventListener('fetch', (event) => { const request = event.request; const url = new URL(request.url); if (request.method !== 'GET' || url.origin !== self.location.origin) return; if (request.mode === 'navigate') { event.respondWith(fetch(request).then((response) => { if (response.ok) { const copy = response.clone(); void caches.open(CACHE_NAME).then((cache) => cache.put(BASE_URL, copy)); } return response; }).catch(async () => (await caches.match(request)) || (await caches.match(BASE_URL)))); return; } event.respondWith(caches.match(request).then(async (cached) => { if (cached) return cached; const response = await fetch(request); const size = Number(response.headers.get('content-length') || 0); if (response.ok && size < 15728640) { const copy = response.clone(); void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)); } return response; })); });`,
+          ].join('\n');
+          this.emitFile({type: 'asset', fileName: 'sw.js', source: worker});
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
