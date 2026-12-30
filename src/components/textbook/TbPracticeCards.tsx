@@ -1,5 +1,6 @@
 import {Volume2} from 'lucide-react';
 import React, {useState} from 'react';
+import {useSpeechState} from '../../hooks/useSpeechState';
 import {assetUrl} from '../../lib/assetUrl';
 import {playChime, speakText} from '../../lib/audio';
 import {cleanKidTitle} from '../../lib/kidFriendlyText';
@@ -156,53 +157,81 @@ export const PictureWordsCard: React.FC<PictureWordsProps> = ({
   isDone,
   onToast,
 }) => {
-  const allWordsSpeech = card.items.map((x) => x.word).join('\n');
+  const speech = useSpeechState();
+  const isEn = lang === 'en-IN';
+  const wordItems = card.items.map((x) => x.word);
+  const sourceId = `picture-words-${card.title}`;
+  const isPicPlaying = speech.sourceId === sourceId && speech.status === 'playing';
   const titleClean = cleanKidTitle(card.title);
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-[#cce4d6] bg-[#f2faf5] p-3.5">
-        <h3 className="font-display text-lg font-extrabold text-[#17302b]">{titleClean}</h3>
-        <p className="text-xs font-semibold text-[#476657] mt-0.5">{card.instruction}</p>
+      <div className="space-y-2 rounded-2xl border border-[#cce4d6] bg-[#f2faf5] p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <h3 className="font-display text-lg font-extrabold text-[#17302b]">{titleClean}</h3>
+            <p className="text-xs font-semibold text-[#476657] mt-0.5">{card.instruction}</p>
+          </div>
+          <KidVoiceBar
+            sourceId={sourceId}
+            items={wordItems}
+            lang={lang}
+            onToast={onToast}
+          />
+        </div>
+        <SuriCheerSticker
+          compact
+          tone={isDone ? 'celebrate' : 'cheer'}
+          message={
+            isDone
+              ? isEn
+                ? 'Awesome job! ⭐'
+                : 'శభాష్! సూపర్! ⭐'
+              : isEn
+                ? 'Follow the glowing picture or tap any word!'
+                : 'మెరుస్తున్న బొమ్మను చూడండి, లేదా ఏ పదాన్నైనా నొక్కండి!'
+          }
+        />
       </div>
-
-      <KidVoiceBar
-        sourceId={`picture-words-${card.title}`}
-        text={allWordsSpeech}
-        lang={lang}
-        labelTe="అన్ని పదాలు వినిపించు"
-        labelEn="Listen to All Words"
-        onToast={onToast}
-      />
 
       <div className="grid grid-cols-2 gap-3.5">
-        {card.items.map((item, i) => (
-          <button
-            key={i}
-            type="button"
-            onClick={() => {
-              playChime('tap');
-              speakText(item.word, lang, onToast);
-            }}
-            className="flex flex-col items-center gap-2.5 rounded-[24px] border-2 border-[#d4e7dc] bg-white p-3.5 shadow-[0_4px_0_#e2efe7] hover:border-[#1b7a45] hover:bg-[#f4fbf6] active:translate-y-0.5 transition cursor-pointer"
-          >
-            <img
-              src={assetUrl(item.image)}
-              alt={item.word}
-              referrerPolicy="no-referrer"
-              className="h-32 w-full rounded-2xl bg-[#fbfefc] object-contain border border-[#e6efe9]"
-            />
-            <span className="inline-flex items-center gap-1.5 text-base sm:text-lg font-extrabold text-[#17302b]">
-              <span>{item.word}</span>
-              <Volume2 className="h-4 w-4 text-[#1b7a45] shrink-0" aria-hidden="true" />
-            </span>
-          </button>
-        ))}
+        {card.items.map((item, i) => {
+          const itemSourceId = `picture-word-${card.title}-${i}`;
+          const isLit =
+            (isPicPlaying && i === speech.itemIndex) ||
+            (speech.sourceId === itemSourceId && speech.status === 'playing');
+          return (
+            <button
+              key={i}
+              type="button"
+              onClick={() => {
+                playChime('tap');
+                speakText(item.word, lang, onToast, {sourceId: itemSourceId, toggle: true});
+              }}
+              className={`flex flex-col items-center gap-2.5 rounded-[24px] p-3.5 active:translate-y-0.5 transition cursor-pointer ${
+                isLit
+                  ? 'bg-[#ffefb3] text-[#4f3300] ring-2 ring-[#e6b422] shadow-xs'
+                  : 'border-2 border-[#d4e7dc] bg-white shadow-[0_4px_0_#e2efe7] hover:border-[#1b7a45] hover:bg-[#f4fbf6]'
+              }`}
+            >
+              <img
+                src={assetUrl(item.image)}
+                alt={item.word}
+                referrerPolicy="no-referrer"
+                className="h-32 w-full rounded-2xl bg-[#fbfefc] object-contain border border-[#e6efe9]"
+              />
+              <span
+                className={`inline-flex items-center gap-1.5 text-base sm:text-lg font-extrabold ${
+                  isLit ? 'text-[#4f3300]' : 'text-[#17302b]'
+                }`}
+              >
+                {isLit && <span aria-hidden="true">🔊</span>}
+                <span>{item.word}</span>
+                {!isLit && <Volume2 className="h-4 w-4 text-[#1b7a45] shrink-0" aria-hidden="true" />}
+              </span>
+            </button>
+          );
+        })}
       </div>
-
-      <SuriCheerSticker
-        message={isDone ? 'శభాష్! సూపర్! ⭐' : 'బొమ్మపై నొక్కి పదం వినండి!'}
-        tone={isDone ? 'celebrate' : 'cheer'}
-      />
 
       <button
         type="button"
@@ -238,7 +267,13 @@ export const WordBankCard: React.FC<WordBankProps> = ({
   isDone,
   onToast,
 }) => {
+  const speech = useSpeechState();
   const [readSet, setReadSet] = useState<Record<string, boolean>>({});
+  const isEn = lang === 'en-IN';
+  const flatWords = card.columns.flat();
+  const sourceId = `word-bank-${card.title}`;
+  const isWbPlaying = speech.sourceId === sourceId && speech.status === 'playing';
+  let runningFlatIdx = 0;
 
   const renderWord = (word: string) => {
     const chars = Array.from(word);
@@ -255,21 +290,35 @@ export const WordBankCard: React.FC<WordBankProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-[#cce4d6] bg-[#f2faf5] p-3.5">
-        <h3 className="font-display text-lg font-extrabold text-[#17302b]">
-          {cleanKidTitle(card.title)}
-        </h3>
-        <p className="text-xs font-semibold text-[#476657] mt-0.5">{card.instruction}</p>
+      <div className="space-y-2 rounded-2xl border border-[#cce4d6] bg-[#f2faf5] p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <h3 className="font-display text-lg font-extrabold text-[#17302b]">
+              {cleanKidTitle(card.title)}
+            </h3>
+            <p className="text-xs font-semibold text-[#476657] mt-0.5">{card.instruction}</p>
+          </div>
+          <KidVoiceBar
+            sourceId={sourceId}
+            items={flatWords}
+            lang={lang}
+            onToast={onToast}
+          />
+        </div>
+        <SuriCheerSticker
+          compact
+          tone={isDone ? 'celebrate' : 'cheer'}
+          message={
+            isDone
+              ? isEn
+                ? 'Super! You read all words! ⭐'
+                : 'శభాష్! అన్ని పదాలు చదివావ్! ⭐'
+              : isEn
+                ? 'Follow the glowing word or tap any word!'
+                : 'మెరుస్తున్న పదాన్ని చూడండి, లేదా ఏ పదాన్నైనా నొక్కండి!'
+          }
+        />
       </div>
-
-      <KidVoiceBar
-        sourceId={`word-bank-${card.title}`}
-        text={card.columns.flat().join(', ')}
-        lang={lang}
-        labelTe="పదాలు అన్నీ వినిపించు"
-        labelEn="Listen to All Words"
-        onToast={onToast}
-      />
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
         {card.columns.map((col, ci) => (
@@ -278,7 +327,12 @@ export const WordBankCard: React.FC<WordBankProps> = ({
             className={`rounded-[22px] border-2 p-2.5 space-y-2 ${COL_STYLES[ci % COL_STYLES.length]}`}
           >
             {col.map((word, wi) => {
+              const myFlatIdx = runningFlatIdx++;
               const key = `${ci}-${wi}`;
+              const wordSourceId = `word-bank-item-${card.title}-${myFlatIdx}`;
+              const isLit =
+                (isWbPlaying && myFlatIdx === speech.itemIndex) ||
+                (speech.sourceId === wordSourceId && speech.status === 'playing');
               const read = !!readSet[key];
               return (
                 <button
@@ -287,14 +341,17 @@ export const WordBankCard: React.FC<WordBankProps> = ({
                   onClick={() => {
                     setReadSet((prev) => ({...prev, [key]: true}));
                     playChime('tap');
-                    speakText(word, lang, onToast);
+                    speakText(word, lang, onToast, {sourceId: wordSourceId, toggle: true});
                   }}
                   className={`min-h-[42px] w-full rounded-xl px-2 py-2 text-center text-sm font-extrabold transition active:scale-95 cursor-pointer ${
-                    read
-                      ? 'bg-white shadow-sm ring-2 ring-[#1b7a45] text-[#145a32]'
-                      : 'bg-white/65 hover:bg-white text-[#17302b]'
+                    isLit
+                      ? 'bg-[#ffefb3] text-[#4f3300] ring-2 ring-[#e6b422] shadow-xs'
+                      : read
+                        ? 'bg-white shadow-sm ring-2 ring-[#1b7a45] text-[#145a32]'
+                        : 'bg-white/65 hover:bg-white text-[#17302b]'
                   }`}
                 >
+                  {isLit && <span className="mr-1" aria-hidden="true">🔊</span>}
                   {renderWord(word)}
                 </button>
               );
@@ -321,11 +378,6 @@ export const WordBankCard: React.FC<WordBankProps> = ({
           ))}
         </div>
       )}
-
-      <SuriCheerSticker
-        message={isDone ? 'శభాష్! అన్ని పదాలు చదివావ్! ⭐' : 'ప్రతి పదంపై నొక్కి వినండి!'}
-        tone={isDone ? 'celebrate' : 'cheer'}
-      />
 
       <button
         type="button"

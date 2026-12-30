@@ -1,211 +1,280 @@
 import {Pause, Play, Volume2} from 'lucide-react';
-import React, {useEffect, useState} from 'react';
+import React from 'react';
+import {useMedium} from '../hooks/useMedium';
 import {useSpeechState} from '../hooks/useSpeechState';
 import {
+  cycleSpeechRate,
+  isAppMuted,
   isSpeechActiveFor,
   playChime,
-  setSpeechRate,
   speakText,
   type SpeechRate,
 } from '../lib/audio';
-
-const AUTO_READ_KEY = 'dmb_auto_read_v1';
-
-export function getAutoReadEnabled(): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    return window.localStorage.getItem(AUTO_READ_KEY) === 'true';
-  } catch {
-    return false;
-  }
-}
-
-export function setAutoReadEnabled(enabled: boolean): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(AUTO_READ_KEY, String(enabled));
-    window.dispatchEvent(new Event('dmb-auto-read-change'));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-export function useAutoRead(): [boolean, (next: boolean) => void] {
-  const [autoRead, setAutoRead] = useState<boolean>(getAutoReadEnabled);
-
-  useEffect(() => {
-    const sync = () => setAutoRead(getAutoReadEnabled());
-    window.addEventListener('dmb-auto-read-change', sync);
-    return () => window.removeEventListener('dmb-auto-read-change', sync);
-  }, []);
-
-  const update = (next: boolean) => {
-    setAutoReadEnabled(next);
-    setAutoRead(next);
-  };
-
-  return [autoRead, update];
-}
+import {hasBi, splitBi} from '../lib/bilingual';
+import type {AppLang} from '../types/curriculum';
 
 interface KidVoiceBarProps {
-  sourceId: string;
-  text: string;
-  lang: 'te-IN' | 'en-IN';
+  text?: string;
+  items?: string[];
+  lang?: AppLang;
+  sourceId?: string;
+  secondarySourceId?: string;
   labelTe?: string;
   labelEn?: string;
-  showAutoRead?: boolean;
   onToast?: (msg: string) => void;
 }
 
-const SPEED_CHOICES: {
-  rate: SpeechRate;
-  emoji: string;
-  te: string;
-  en: string;
-  toast: string;
-}[] = [
-  {
-    rate: 0.5,
+const SPEED_STYLE: Record<
+  SpeechRate,
+  {emoji: string; te: string; en: string; className: string}
+> = {
+  0.5: {
     emoji: '🐢',
     te: 'నెమ్మది',
     en: 'Slow',
-    toast: '🐢 వేగం: నెమ్మది (Slow)',
+    className: 'border-[#9ec8eb] bg-[#edf6ff] text-[#184f80]',
   },
-  {
-    rate: 1,
-    emoji: '▶️',
+  1: {
+    emoji: '▶',
     te: 'సాధారణం',
     en: 'Normal',
-    toast: '▶️ వేగం: సాధారణం (Normal)',
+    className: 'border-[#f0c64d] bg-[#fff9e6] text-[#5c3e00]',
   },
-  {
-    rate: 1.5,
+  1.5: {
     emoji: '🐇',
     te: 'వేగం',
     en: 'Fast',
-    toast: '🐇 వేగం: వేగం (Fast)',
+    className: 'border-[#b9dfc6] bg-[#eefaf2] text-[#145a32]',
   },
-];
+};
+
+function notifyToast(msg: string, onToast?: (msg: string) => void): void {
+  if (onToast) {
+    onToast(msg);
+  } else if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('dmb-toast', {detail: msg}));
+  }
+}
 
 export const KidVoiceBar: React.FC<KidVoiceBarProps> = ({
-  sourceId,
   text,
-  lang,
-  labelTe = 'చదివి వినిపించు',
-  labelEn = 'Listen to Story',
-  showAutoRead = false,
+  items,
+  lang = 'te-IN',
+  sourceId,
+  secondarySourceId,
+  labelTe = 'వినండి',
+  labelEn = 'Listen',
   onToast,
 }) => {
+  const {medium} = useMedium();
   const speech = useSpeechState();
-  const [autoRead, setAutoRead] = useAutoRead();
-  const isTe = lang.startsWith('te');
-  const cleanText = text.trim();
-  const isActive = isSpeechActiveFor(speech, sourceId, cleanText, lang);
-  const isPlaying = isActive && speech.status === 'playing';
-  const isPaused = isActive && speech.status === 'paused';
 
-  const handlePlayToggle = () => {
-    speakText(text, lang, onToast, {sourceId, toggle: true});
+  const rawItems = items && items.length > 0 ? items : text ? [text] : [];
+  const isBi = rawItems.some((it) => hasBi(it));
+
+  const enItems = isBi ? rawItems.map((it) => splitBi(it).en.trim()) : [];
+  const teItems = isBi ? rawItems.map((it) => splitBi(it).te.trim()) : [];
+  const hasEn = isBi && enItems.some(Boolean);
+  const hasTe = isBi && teItems.some(Boolean);
+
+  const showDual = isBi && medium === 'both' && hasEn && hasTe;
+
+  const isEnMode =
+    isBi && (medium === 'en' || (!hasTe && hasEn))
+      ? true
+      : !isBi && lang.startsWith('en');
+
+  const resolvedSingleLang: AppLang = isBi
+    ? isEnMode
+      ? 'en-IN'
+      : 'te-IN'
+    : lang;
+
+  const resolvedSingleItems = isBi
+    ? isEnMode
+      ? enItems
+      : teItems
+    : rawItems;
+
+  const resolvedSingleText = resolvedSingleItems.filter(Boolean).join('\n');
+
+  const enText = enItems.filter(Boolean).join('\n');
+  const teText = teItems.filter(Boolean).join('\n');
+
+  const baseId = sourceId ?? 'kid-voice-bar';
+  const enId = sourceId ?? 'kid-voice-en';
+  const teId = secondarySourceId ?? `${baseId}-te`;
+
+  const triggerSpeak = (
+    speakItems: string[],
+    fullText: string,
+    targetLang: AppLang,
+    targetId: string,
+  ) => {
+    const isTe = targetLang.startsWith('te');
+    if (isAppMuted()) {
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('dmb-sound-muted'));
+      notifyToast(
+        isTe
+          ? '🔇 పైనున్న స్పీకర్ బటన్ ఆన్ చేయండి!'
+          : '🔇 Turn on the speaker button at the top!',
+        onToast,
+      );
+      return;
+    }
+    if (!fullText.trim()) return;
+    speakText(
+      fullText,
+      targetLang,
+      (msg) => notifyToast(msg, onToast),
+      {
+        sourceId: targetId,
+        toggle: true,
+        items: items && items.length > 0 ? speakItems : undefined,
+      },
+    );
   };
 
-  const handleRate = (rate: SpeechRate, toast: string) => {
-    setSpeechRate(rate);
+  const handleCycleRate = () => {
+    const next = cycleSpeechRate();
     playChime('tap');
-    onToast?.(toast);
+    const style = SPEED_STYLE[next];
+    const isTe = resolvedSingleLang.startsWith('te') && !isEnMode;
+    notifyToast(
+      `${style.emoji} ${isTe ? `వేగం: ${style.te}` : `Speed: ${style.en}`}`,
+      onToast,
+    );
   };
+
+  const speed = SPEED_STYLE[speech.rate] ?? SPEED_STYLE[1];
+  const speedIsTe = resolvedSingleLang.startsWith('te') && !isEnMode;
+
+  const singleActive = isSpeechActiveFor(speech, baseId, resolvedSingleText, resolvedSingleLang);
+  const singlePlaying = singleActive && speech.status === 'playing';
+  const singlePaused = singleActive && speech.status === 'paused';
+
+  const enActive = isSpeechActiveFor(speech, enId, enText, 'en-IN');
+  const enPlaying = enActive && speech.status === 'playing';
+  const enPaused = enActive && speech.status === 'paused';
+
+  const teActive = isSpeechActiveFor(speech, teId, teText, 'te-IN');
+  const tePlaying = teActive && speech.status === 'playing';
+  const tePaused = teActive && speech.status === 'paused';
 
   return (
-    <div className="rounded-[24px] bg-gradient-to-b from-[#ffd95a] to-[#f4b619] p-3 shadow-[0_5px_0_#c98c08] space-y-2.5">
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={handlePlayToggle}
-          aria-pressed={isActive}
-          className={`flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-base font-extrabold transition active:translate-y-0.5 cursor-pointer ${
-            isPlaying
-              ? 'bg-[#1b7a45] text-white shadow-[0_3px_0_#11522e]'
-              : isPaused
-                ? 'bg-[#2466a8] text-white shadow-[0_3px_0_#174575]'
-                : 'bg-white text-[#523400] shadow-[0_3px_0_rgba(168,113,0,0.28)] hover:bg-[#fffdf4]'
-          }`}
-        >
-          {isPlaying ? (
-            <Pause className="h-5 w-5 shrink-0 fill-current" />
-          ) : isPaused ? (
-            <Play className="h-5 w-5 shrink-0 fill-current" />
-          ) : (
-            <Volume2 className="h-5 w-5 shrink-0" />
-          )}
-          <span className="truncate">
-            {isPlaying
-              ? isTe
-                ? 'ఆపండి'
-                : 'Pause'
-              : isPaused
-                ? isTe
-                  ? 'కొనసాగించు'
-                  : 'Resume'
-                : isTe
-                  ? labelTe
-                  : labelEn}
-          </span>
-        </button>
-
-        {showAutoRead && (
+    <div className="inline-flex shrink-0 flex-wrap items-center gap-1.5">
+      {showDual ? (
+        <>
           <button
             type="button"
-            onClick={() => {
-              const next = !autoRead;
-              setAutoRead(next);
-              playChime('tap');
-              onToast?.(
-                next
-                  ? isTe
-                    ? '🔊 ఆటో రీడ్ ఆన్ — కొత్త పుట వెంటనే చదువుతుంది!'
-                    : '🔊 Auto-Read ON'
-                  : isTe
-                    ? 'ఆటో రీడ్ ఆఫ్'
-                    : 'Auto-Read OFF',
-              );
-            }}
-            aria-pressed={autoRead}
-            title={isTe ? 'కొత్త పుట తెరవగానే చదువుతుంది' : 'Read automatically on next page'}
-            className={`flex min-h-[50px] shrink-0 flex-col items-center justify-center rounded-2xl px-3 py-1.5 text-[11px] font-extrabold transition active:translate-y-0.5 cursor-pointer whitespace-nowrap ${
-              autoRead
-                ? 'bg-[#145a32] text-white shadow-[0_3px_0_#0d3d22]'
-                : 'bg-[#fff3c4] text-[#5c3e00] border border-[#e0ab2d]'
+            onClick={() => triggerSpeak(enItems, enText, 'en-IN', enId)}
+            aria-pressed={enActive}
+            aria-label={enPlaying ? 'Pause English' : enPaused ? 'Resume English' : 'Listen English'}
+            className={`inline-flex h-10 items-center gap-1 rounded-full px-3 text-xs font-extrabold text-white shadow-[0_2px_0_rgba(0,0,0,0.18)] active:translate-y-[1px] transition cursor-pointer whitespace-nowrap ${
+              enPlaying
+                ? 'bg-[#c97a16] ring-2 ring-[#f0c64d]'
+                : enPaused
+                  ? 'bg-[#2466a8] ring-2 ring-[#9ec8eb]'
+                  : 'bg-[#2466a8] hover:brightness-105'
             }`}
           >
-            <span>{autoRead ? '🔁 ON' : '🔁 OFF'}</span>
-            <span className="text-[10px] leading-tight">{isTe ? 'ఆటో రీడ్' : 'Auto'}</span>
+            {enPlaying ? (
+              <Pause className="h-3.5 w-3.5 shrink-0 fill-current" />
+            ) : enPaused ? (
+              <Play className="h-3.5 w-3.5 shrink-0 fill-current" />
+            ) : (
+              <Volume2 className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span>EN</span>
           </button>
-        )}
-      </div>
 
-      {/* Kid-friendly animal speed selector (no confusing 0.5x decimals) */}
-      <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={isTe ? 'వాయిస్ వేగం' : 'Reading speed'}>
-        {SPEED_CHOICES.map((opt) => {
-          const active = speech.rate === opt.rate;
-          return (
-            <button
-              key={opt.rate}
-              type="button"
-              aria-pressed={active}
-              onClick={() => handleRate(opt.rate, opt.toast)}
-              className={`flex min-h-[42px] items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs font-extrabold transition active:scale-95 cursor-pointer whitespace-nowrap ${
-                active
-                  ? 'bg-white text-[#4f3200] shadow-[0_2px_0_rgba(168,113,0,0.3)] ring-2 ring-[#fff7d1]'
-                  : 'bg-[#fff1b8]/75 text-[#664100] hover:bg-[#fff6d6]'
-              }`}
-            >
-              <span aria-hidden="true" className="text-sm leading-none">
-                {opt.emoji}
-              </span>
-              <span>{isTe ? opt.te : opt.en}</span>
-            </button>
-          );
-        })}
-      </div>
+          <button
+            type="button"
+            onClick={() => triggerSpeak(teItems, teText, 'te-IN', teId)}
+            aria-pressed={teActive}
+            aria-label={tePlaying ? 'తెలుగు ఆపు' : tePaused ? 'తెలుగు కొనసాగు' : 'తెలుగు వినండి'}
+            className={`inline-flex h-10 items-center gap-1 rounded-full px-3 text-xs font-extrabold text-white shadow-[0_2px_0_rgba(0,0,0,0.18)] active:translate-y-[1px] transition cursor-pointer whitespace-nowrap ${
+              tePlaying
+                ? 'bg-[#c97a16] ring-2 ring-[#f0c64d]'
+                : tePaused
+                  ? 'bg-[#2466a8] ring-2 ring-[#9ec8eb]'
+                  : 'bg-[#1b7a45] hover:brightness-105'
+            }`}
+          >
+            {tePlaying ? (
+              <Pause className="h-3.5 w-3.5 shrink-0 fill-current" />
+            ) : tePaused ? (
+              <Play className="h-3.5 w-3.5 shrink-0 fill-current" />
+            ) : (
+              <Volume2 className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span>TE</span>
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          onClick={() =>
+            triggerSpeak(resolvedSingleItems, resolvedSingleText, resolvedSingleLang, baseId)
+          }
+          aria-pressed={singleActive}
+          aria-label={
+            singlePlaying
+              ? resolvedSingleLang.startsWith('te')
+                ? 'ఆపండి'
+                : 'Pause'
+              : singlePaused
+                ? resolvedSingleLang.startsWith('te')
+                  ? 'కొనసాగించు'
+                  : 'Resume'
+                : resolvedSingleLang.startsWith('te')
+                  ? labelTe
+                  : labelEn
+          }
+          title={
+            singlePlaying
+              ? resolvedSingleLang.startsWith('te')
+                ? 'ఆపండి'
+                : 'Pause'
+              : singlePaused
+                ? resolvedSingleLang.startsWith('te')
+                  ? 'కొనసాగించు'
+                  : 'Resume'
+                : resolvedSingleLang.startsWith('te')
+                  ? labelTe
+                  : labelEn
+          }
+          className={`inline-flex h-10 w-10 items-center justify-center rounded-full text-white shadow-[0_2px_0_rgba(0,0,0,0.18)] active:translate-y-[1px] transition cursor-pointer ${
+            singlePlaying
+              ? 'bg-[#c97a16] ring-2 ring-[#f0c64d]'
+              : singlePaused
+                ? 'bg-[#2466a8] ring-2 ring-[#9ec8eb]'
+                : 'bg-[#1b7a45] hover:brightness-105'
+          }`}
+        >
+          {singlePlaying ? (
+            <Pause className="h-4 w-4 shrink-0 fill-current" />
+          ) : singlePaused ? (
+            <Play className="h-4 w-4 shrink-0 fill-current" />
+          ) : (
+            <Volume2 className="h-4 w-4 shrink-0" />
+          )}
+        </button>
+      )}
+
+      {/* Compact 1-tap cycling speed chip (emoji + word only, no decimals) */}
+      <button
+        type="button"
+        onClick={handleCycleRate}
+        aria-label={speedIsTe ? `వేగం మార్చండి: ${speed.te}` : `Change speed: ${speed.en}`}
+        title={speedIsTe ? `వేగం మార్చండి` : `Change speed`}
+        className={`inline-flex h-10 items-center gap-1 rounded-full border-2 px-2.5 text-[11px] font-extrabold active:scale-95 transition whitespace-nowrap shadow-[0_2px_0_rgba(0,0,0,0.06)] cursor-pointer ${speed.className}`}
+      >
+        <span aria-hidden="true" className="text-xs leading-none">
+          {speed.emoji}
+        </span>
+        <span>{speedIsTe ? speed.te : speed.en}</span>
+      </button>
     </div>
   );
 };

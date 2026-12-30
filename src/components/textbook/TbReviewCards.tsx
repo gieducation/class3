@@ -3,14 +3,14 @@ import React, {useEffect, useRef, useState} from 'react';
 import {useMedium} from '../../hooks/useMedium';
 import {useSpeechState} from '../../hooks/useSpeechState';
 import {assetUrl} from '../../lib/assetUrl';
-import {isSpeechActiveFor, playChime, speakText} from '../../lib/audio';
-import {biPlain, biSpeak} from '../../lib/bilingual';
+import {playChime, speakText} from '../../lib/audio';
+import {bi, biPlain, biSpeak, hasBi, splitBi} from '../../lib/bilingual';
 import {cleanKidTitle, extractMathFacts} from '../../lib/kidFriendlyText';
 import {SUBJECT_THEMES} from '../../lib/subjectThemes';
 import type {AppLang, SubjectId} from '../../types/curriculum';
 import type {TextbookCard} from '../../types/textbook';
 import {BiSpeakButton, BiText} from '../BiText';
-import {KidVoiceBar, useAutoRead} from '../KidVoiceBar';
+import {KidVoiceBar} from '../KidVoiceBar';
 import {SuriCheerSticker} from '../SuriCheerSticker';
 
 type CheckProps = {
@@ -289,281 +289,204 @@ export const DomainMapCard: React.FC<DomainProps> = ({
 }) => {
   const {medium} = useMedium();
   const speech = useSpeechState();
-  const [autoRead] = useAutoRead();
   const theme = SUBJECT_THEMES[subject];
-  const fallbackLang: AppLang = subject === 'english' ? 'en-IN' : medium === 'en' ? 'en-IN' : 'te-IN';
-  const [cardIdx, setCardIdx] = useState(0);
-  const [showAll, setShowAll] = useState(false);
-  const [seen, setSeen] = useState<Record<number, boolean>>({0: true});
-  const didMountRef = useRef(false);
+  const rowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
 
-  const total = card.rows.length;
-  const activeIdx = Math.min(cardIdx, Math.max(0, total - 1));
-  const activeRow = card.rows[activeIdx];
-  const seenCount = Object.keys(seen).length;
+  const isBiCard = card.rows.some((r) => hasBi(r.domain) || hasBi(r.activity));
+  const hasTeluguScript = card.rows.some(
+    (r) => /[\u0C00-\u0C7F]/.test(r.domain) || /[\u0C00-\u0C7F]/.test(r.activity),
+  );
+  const isTeluguOnly = !isBiCard && hasTeluguScript;
+  const resolvedLang: AppLang = isBiCard
+    ? medium === 'en'
+      ? 'en-IN'
+      : 'te-IN'
+    : isTeluguOnly
+      ? 'te-IN'
+      : 'en-IN';
+  const showEnTip = !isTeluguOnly && (!isBiCard || medium === 'en');
+
+  const rowBiItems = card.rows.map((r) => {
+    const cleanDomain = cleanKidTitle(r.domain);
+    const cleanActivity = cleanKidTitle(r.activity);
+    if (!isBiCard) {
+      return `${cleanDomain}. ${cleanActivity}`;
+    }
+    const dSplit = splitBi(cleanDomain);
+    const aSplit = splitBi(cleanActivity);
+    const enPart = [dSplit.en, aSplit.en].filter(Boolean).join('. ');
+    const tePart = [dSplit.te, aSplit.te].filter(Boolean).join('. ');
+    return enPart && tePart ? bi(enPart, tePart) : enPart || tePart;
+  });
+
+  const primaryId = `domain-table-${card.title}`;
+  const secondaryId = `domain-table-${card.title}-te`;
+  const isGroupPlaying =
+    (speech.sourceId === primaryId || speech.sourceId === secondaryId) &&
+    speech.status === 'playing';
+
+  const activeRowIdx = isGroupPlaying
+    ? speech.itemIndex
+    : speech.status === 'playing' && speech.sourceId?.startsWith(`domain-row-${card.title}-`)
+      ? Number(speech.sourceId.slice(`domain-row-${card.title}-`.length))
+      : -1;
+
+  useEffect(() => {
+    if (activeRowIdx >= 0 && rowRefs.current[activeRowIdx]) {
+      rowRefs.current[activeRowIdx]?.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+    }
+  }, [activeRowIdx]);
+
   const cleanTitle = cleanKidTitle(card.title);
   const cleanCaption = card.imageCaption ? cleanKidTitle(card.imageCaption) : undefined;
 
-  const activeRowSpeech = activeRow
-    ? `${biPlain(activeRow.domain, medium)}. ${biPlain(activeRow.activity, medium)}`
-    : '';
-  const allRowsSpeech = card.rows
-    .map((r) => `${biPlain(r.domain, medium)}. ${biPlain(r.activity, medium)}`)
-    .join('\n');
-  const voiceText = showAll || total <= 1 ? allRowsSpeech : activeRowSpeech;
-  const voiceSourceId =
-    showAll || total <= 1
-      ? `domain-all-${card.title}`
-      : `domain-card-${card.title}-${activeIdx}`;
-  const isVoicePlaying =
-    isSpeechActiveFor(speech, voiceSourceId, voiceText, fallbackLang) &&
-    speech.status === 'playing';
-
-  // Optional Auto-Read when flipping concept flashcards.
-  useEffect(() => {
-    if (!didMountRef.current) {
-      didMountRef.current = true;
-      return;
-    }
-    if (autoRead && !showAll && activeRowSpeech.trim()) {
-      speakText(activeRowSpeech, fallbackLang, onToast, {sourceId: voiceSourceId});
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cardIdx]);
-
-  const goCard = (nextIdx: number) => {
-    const clamped = Math.max(0, Math.min(total - 1, nextIdx));
-    setCardIdx(clamped);
-    setSeen((prev) => ({...prev, [clamped]: true}));
-    playChime('tap');
-  };
-
-  const renderCardBody = (r: (typeof card.rows)[number], i: number, highlight = false) => {
-    const rowPlain = biPlain(r.activity, medium);
-    const mathFacts = subject === 'maths' ? extractMathFacts(rowPlain) : [];
-    const rowSpeech = `${biPlain(r.domain, medium)}. ${rowPlain}`;
-    const badgeTone = theme.topicBadges[i % theme.topicBadges.length];
-
-    return (
-      <div
-        key={i}
-        className={`rounded-[26px] border-2 p-4 sm:p-5 space-y-3.5 transition ${
-          highlight
-            ? 'border-[#e6b422] bg-[#fffbe0] shadow-[0_5px_0_#e3be55]'
-            : `bg-white ${theme.frameBorder} shadow-[0_5px_0_rgba(23,48,43,0.06)]`
-        }`}
-      >
-        <div className="flex items-start justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <span
-              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-sm font-extrabold tabular-nums ${badgeTone}`}
-            >
-              {i + 1}
-            </span>
-            <h4 className={`text-base sm:text-lg font-extrabold leading-snug min-w-0 ${theme.accentText}`}>
-              <BiText text={cleanKidTitle(r.domain)} />
-            </h4>
-          </div>
-          {(showAll || total <= 1) && (
-            <BiSpeakButton
-              text={rowSpeech}
-              fallbackLang={fallbackLang}
-              onToast={onToast}
-              size="sm"
-            />
-          )}
-        </div>
-
-        {mathFacts.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {mathFacts.map((eq, ei) => (
-              <span
-                key={ei}
-                className="inline-flex items-center rounded-2xl bg-[#fff4d4] px-3.5 py-1.5 text-base sm:text-lg font-extrabold text-[#6b3e00] tabular-nums border-2 border-[#f0cf7b]"
-              >
-                {eq}
-              </span>
-            ))}
-          </div>
-        )}
-
-        <p className="text-[15px] sm:text-base font-semibold leading-[1.75] text-[#1d392c] whitespace-pre-line">
-          <BiText text={cleanKidTitle(r.activity)} />
-        </p>
-      </div>
-    );
-  };
-
   return (
     <div className="space-y-4">
-      {/* Clean Storybook Header */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <p className={`text-xs font-extrabold ${theme.accentText}`}>
-            {medium === 'en' ? 'Learn One Idea at a Time' : 'ఒక్కొక్కటిగా నేర్చుకుందాం'}
-          </p>
-          <h3 className="mt-0.5 font-display text-lg sm:text-xl font-extrabold text-[#17302b] leading-snug">
-            <BiText text={cleanTitle} />
-          </h3>
+      {/* Clean Heading + Compact Inline Voice Bar */}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <p className={`text-xs font-extrabold ${theme.accentText}`}>
+              {showEnTip ? 'Concept Table' : 'ముఖ్య అంశాల పట్టిక'}
+            </p>
+            <h3 className="mt-0.5 font-display text-lg sm:text-xl font-extrabold text-[#17302b] leading-snug">
+              <BiText text={cleanTitle} />
+            </h3>
+          </div>
+          <KidVoiceBar
+            sourceId={primaryId}
+            secondarySourceId={secondaryId}
+            items={rowBiItems}
+            lang={resolvedLang}
+            onToast={onToast}
+          />
         </div>
-        {total > 1 && (
-          <button
-            type="button"
-            onClick={() => {
-              setShowAll((v) => !v);
-              playChime('tap');
-            }}
-            className="shrink-0 rounded-xl border-2 border-[#cde3d5] bg-[#f4faf6] px-3 py-1.5 text-xs font-extrabold text-[#1f5c3e] hover:bg-[#e6f4ea] transition cursor-pointer whitespace-nowrap"
-          >
-            {showAll
-              ? medium === 'en'
-                ? 'Card View'
-                : 'కార్డు వ్యూ'
-              : medium === 'en'
-                ? `All (${total})`
-                : `అన్నీ (${total})`}
-          </button>
-        )}
+        <SuriCheerSticker
+          compact
+          tone={isDone ? 'celebrate' : 'hint'}
+          message={
+            isDone
+              ? showEnTip
+                ? 'Great learning! ⭐'
+                : 'శభాష్! బాగా నేర్చుకున్నావ్! ⭐'
+              : showEnTip
+                ? 'Tap the speaker to hear all rows, or tap any row!'
+                : 'స్పీకర్ నొక్కి అన్నీ వినండి, లేదా ఏ వరుసనైనా నొక్కండి!'
+          }
+        />
       </div>
 
       {/* Big Visual Illustration Stage */}
       {card.image && (
-        <figure className={`overflow-hidden rounded-[26px] border-2 border-[#d9ece0] p-2.5 ${theme.softTint}`}>
+        <figure className={`overflow-hidden rounded-[24px] border-2 border-[#d9ece0] p-2 ${theme.softTint}`}>
           <img
             src={assetUrl(card.image)}
             alt={biPlain(cleanCaption ?? cleanTitle, medium)}
             loading="lazy"
             referrerPolicy="no-referrer"
-            className="mx-auto max-h-60 sm:max-h-72 w-full rounded-2xl bg-white object-contain p-1"
+            className="mx-auto max-h-56 sm:max-h-64 w-full rounded-2xl bg-white object-contain p-1"
           />
           {cleanCaption && (
-            <figcaption className="mt-2 text-center text-xs font-bold text-[#355447]">
+            <figcaption className="mt-1.5 text-center text-xs font-bold text-[#355447]">
               <BiText text={cleanCaption} />
             </figcaption>
           )}
         </figure>
       )}
 
-      {/* Big Golden Kid-Friendly Voice Bar */}
-      <KidVoiceBar
-        sourceId={voiceSourceId}
-        text={voiceText}
-        lang={fallbackLang}
-        labelTe={showAll || total <= 1 ? 'అన్నీ వినిపించు' : 'ఈ కార్డు వినిపించు'}
-        labelEn={showAll || total <= 1 ? 'Listen to All' : 'Listen to Card'}
-        showAutoRead={!showAll && total > 1}
-        onToast={onToast}
-      />
+      {/* Interactive Clickable Table with Exact Row Sync */}
+      <div className={`overflow-hidden rounded-[24px] border-2 bg-white shadow-xs ${theme.frameBorder}`}>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left">
+            <tbody>
+              {card.rows.map((r, i) => {
+                const rowSourceId = `domain-row-${card.title}-${i}`;
+                const isRowActive =
+                  (isGroupPlaying && i === speech.itemIndex) ||
+                  (speech.sourceId === rowSourceId && speech.status === 'playing');
+                const rowPlain = biPlain(r.activity, medium);
+                const mathFacts = subject === 'maths' ? extractMathFacts(rowPlain) : [];
+                const badgeTone = theme.topicBadges[i % theme.topicBadges.length];
+                const rowSpeechTarget = biSpeak(rowBiItems[i], medium, resolvedLang);
 
-      {/* Interactive Flashcard Deck OR View-All List */}
-      {showAll || total <= 1 ? (
-        <div className="space-y-3">{card.rows.map((r, i) => renderCardBody(r, i))}</div>
-      ) : (
-        <div className="space-y-3">
-          {/* Card Progress Dots */}
-          <div className="flex items-center justify-between gap-2 px-1">
-            <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Concept cards">
-              {card.rows.map((_, i) => {
-                const isActive = i === activeIdx;
-                const isSeen = !!seen[i];
                 return (
-                  <button
+                  <tr
                     key={i}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-label={`Card ${i + 1}`}
-                    onClick={() => goCard(i)}
-                    className={`h-8 min-w-[32px] rounded-full px-2 text-xs font-extrabold tabular-nums transition cursor-pointer ${
-                      isActive
-                        ? `${theme.pillActive} scale-105`
-                        : isSeen
-                          ? 'bg-[#e6f6ec] text-[#145a32] border border-[#9fd3b1]'
-                          : 'bg-[#edf3ef] text-[#4f6a5c] hover:bg-[#dfe9e3]'
+                    ref={(el) => {
+                      rowRefs.current[i] = el;
+                    }}
+                    onClick={() => {
+                      playChime('tap');
+                      speakText(rowSpeechTarget.text, rowSpeechTarget.lang, onToast, {
+                        sourceId: rowSourceId,
+                        toggle: true,
+                      });
+                    }}
+                    className={`border-b last:border-b-0 border-[#e5efe8] transition cursor-pointer ${
+                      isRowActive
+                        ? 'bg-[#ffefb3] text-[#4f3300] ring-1 ring-inset ring-[#e6b422]'
+                        : 'hover:bg-[#f6fbf7]'
                     }`}
                   >
-                    {i + 1}
-                  </button>
+                    <td className="w-12 align-top py-3 pl-3 pr-1">
+                      <span
+                        className={`inline-flex h-8 w-8 items-center justify-center rounded-full border text-xs font-extrabold tabular-nums ${badgeTone}`}
+                      >
+                        {i + 1}
+                      </span>
+                    </td>
+                    <td className="align-top py-3 px-2.5 sm:w-[34%]">
+                      <div
+                        className={`text-sm sm:text-[15px] font-extrabold leading-snug ${
+                          isRowActive ? 'text-[#4f3300]' : theme.accentText
+                        }`}
+                      >
+                        {isRowActive && <span className="mr-1.5" aria-hidden="true">🔊</span>}
+                        <BiText text={cleanKidTitle(r.domain)} />
+                      </div>
+                    </td>
+                    <td className="align-top py-3 pl-2 pr-3.5 space-y-2">
+                      {mathFacts.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {mathFacts.map((eq, ei) => (
+                            <span
+                              key={ei}
+                              className="inline-flex items-center rounded-xl bg-[#fff4d4] px-2.5 py-1 text-sm font-extrabold text-[#6b3e00] tabular-nums border border-[#f0cf7b]"
+                            >
+                              {eq}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <p
+                        className={`text-sm sm:text-[15px] font-semibold leading-relaxed whitespace-pre-line ${
+                          isRowActive ? 'text-[#4f3300]' : 'text-[#1d392c]'
+                        }`}
+                      >
+                        <BiText text={cleanKidTitle(r.activity)} />
+                      </p>
+                    </td>
+                  </tr>
                 );
               })}
-            </div>
-            <span className="shrink-0 text-xs font-bold text-[#4a6658] tabular-nums whitespace-nowrap">
-              {seenCount}/{total} {medium === 'en' ? 'seen' : 'చూశాం'}
-            </span>
-          </div>
-
-          {activeRow && renderCardBody(activeRow, activeIdx, isVoicePlaying)}
-
-          {/* Big Friendly 3D Card Flipper Buttons */}
-          <div className="flex items-center justify-between gap-2.5">
-            <button
-              type="button"
-              disabled={activeIdx === 0}
-              onClick={() => goCard(activeIdx - 1)}
-              className="inline-flex min-h-[50px] items-center justify-center rounded-2xl bg-[#2466a8] px-4 py-2 text-xs sm:text-sm font-extrabold text-white shadow-[0_3px_0_#164473] disabled:opacity-35 disabled:cursor-not-allowed active:translate-y-0.5 cursor-pointer whitespace-nowrap"
-            >
-              ← {medium === 'en' ? 'Previous' : 'ముందు'}
-            </button>
-
-            <span className="text-xs font-extrabold text-[#4a6658] tabular-nums">
-              {activeIdx + 1} / {total}
-            </span>
-
-            {activeIdx < total - 1 ? (
-              <button
-                type="button"
-                onClick={() => goCard(activeIdx + 1)}
-                className="inline-flex min-h-[50px] items-center justify-center rounded-2xl bg-[#1b7a45] px-4 py-2 text-xs sm:text-sm font-extrabold text-white shadow-[0_3px_0_#11522e] active:translate-y-0.5 cursor-pointer whitespace-nowrap"
-              >
-                {medium === 'en' ? 'Next Card →' : 'తర్వాతి కార్డు →'}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onComplete}
-                className="inline-flex min-h-[50px] items-center justify-center rounded-2xl bg-[#1b7a45] px-4 py-2 text-xs sm:text-sm font-extrabold text-white shadow-[0_3px_0_#11522e] active:translate-y-0.5 cursor-pointer whitespace-nowrap"
-              >
-                {isDone
-                  ? medium === 'en'
-                    ? '✅ Done'
-                    : '✅ పూర్తయింది'
-                  : medium === 'en'
-                    ? 'Got It ⭐'
-                    : 'అర్థమైంది ⭐'}
-              </button>
-            )}
-          </div>
+            </tbody>
+          </table>
         </div>
-      )}
+      </div>
 
-      <SuriCheerSticker
-        message={
-          isDone
-            ? medium === 'en'
-              ? 'Great learning! ⭐'
-              : 'శభాష్! బాగా నేర్చుకున్నావ్! ⭐'
-            : medium === 'en'
-              ? 'Tap Play to listen!'
-              : 'విని, అర్థం చేసుకో!'
-        }
-        tone={isDone ? 'celebrate' : 'cheer'}
-      />
-
-      {(showAll || total <= 1) && (
-        <button
-          type="button"
-          onClick={onComplete}
-          className="w-full min-h-[52px] rounded-2xl bg-[#1b7a45] py-3 text-sm sm:text-base font-extrabold text-white shadow-[0_4px_0_#11522e] active:translate-y-0.5 transition cursor-pointer"
-        >
-          {isDone
-            ? medium === 'en'
-              ? '✅ Completed'
-              : '✅ పూర్తయింది'
-            : medium === 'en'
-              ? 'I Learned This ⭐'
-              : 'నేను నేర్చుకున్నాను ⭐'}
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={onComplete}
+        className="w-full min-h-[52px] rounded-2xl bg-[#1b7a45] py-3 text-sm sm:text-base font-extrabold text-white shadow-[0_4px_0_#11522e] active:translate-y-0.5 transition cursor-pointer"
+      >
+        {isDone
+          ? showEnTip
+            ? '✅ Completed'
+            : '✅ పూర్తయింది'
+          : showEnTip
+            ? 'I Learned This ⭐'
+            : 'నేను నేర్చుకున్నాను ⭐'}
+      </button>
     </div>
   );
 };

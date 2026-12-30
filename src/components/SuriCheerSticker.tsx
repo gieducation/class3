@@ -4,6 +4,7 @@ import {BRAND} from '../lib/brand';
 interface SuriCheerStickerProps {
   message: string;
   tone?: 'cheer' | 'hint' | 'celebrate';
+  compact?: boolean;
   className?: string;
 }
 
@@ -16,18 +17,32 @@ const TONE_CLASS = {
 export const SuriCheerSticker: React.FC<SuriCheerStickerProps> = ({
   message,
   tone = 'cheer',
+  compact = false,
   className = '',
 }) => (
-  <div className={`flex items-center justify-end gap-2 ${className}`}>
+  <div className={`flex items-center gap-2 ${compact ? 'justify-start' : 'justify-end'} ${className}`}>
+    {compact && (
+      <img
+        src={BRAND.suriSubbuImg}
+        alt="సూరి & సుబ్బు"
+        className="h-8 w-8 shrink-0 rounded-full border border-[#e0b243] bg-[#fff5d6] object-cover shadow-xs"
+      />
+    )}
     <p
-      className={`rounded-2xl border-2 px-3 py-1.5 text-xs font-extrabold leading-snug shadow-xs ${TONE_CLASS[tone]}`}
+      className={
+        compact
+          ? `rounded-2xl rounded-bl-md border px-2.5 py-1.5 text-[11px] sm:text-xs font-bold leading-snug shadow-xs ${TONE_CLASS[tone]}`
+          : `rounded-2xl border-2 px-3 py-2 text-xs sm:text-sm font-extrabold leading-snug shadow-xs ${TONE_CLASS[tone]}`
+      }
     >
       {message}
     </p>
-    <img
-      src={BRAND.suriSubbuImg}
-      alt="సూరి & సుబ్బు"
-      className="h-11 w-11 shrink-0 rounded-full border-2 border-[#e0b243] bg-[#fff5d6] object-cover shadow-sm"
-    />
+    {!compact && (
+      <img
+        src={BRAND.suriSubbuImg}
+        alt="సూరి & సుబ్బు"
+        className="h-11 w-11 shrink-0 rounded-full border-2 border-[#e0b243] bg-[#fff5d6] object-cover shadow-sm"
+      />
+    )}
   </div>
 );

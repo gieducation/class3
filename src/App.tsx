@@ -12,7 +12,7 @@ import {EVS_LESSONS, EVS_MISCONCEPTIONS} from './data/evs';
 import {MATHS_LESSONS, MATHS_MISCONCEPTIONS} from './data/maths';
 import {TELUGU_LESSONS, TELUGU_MISCONCEPTIONS} from './data/telugu';
 import {getTextbookLesson} from './data/textbookIndex';
-import {TeluguVoiceGuideModal} from './components/TeluguVoiceGuideModal';
+import {getVoiceBannerText, TeluguVoiceGuideModal} from './components/TeluguVoiceGuideModal';
 import {
   getAvailableVoices,
   isAppMuted,
@@ -534,10 +534,7 @@ export default function App() {
           >
             <div className="flex items-start justify-between gap-2 rounded-2xl border border-[#f0c766] bg-[#fff8e1] px-3.5 py-2 text-xs font-bold text-[#6e4900] shadow-md">
               <div className="min-w-0 flex-1 space-y-1">
-                <p className="leading-relaxed">
-                  తెలుగు వాయిస్ కోసం: Settings → Text-to-speech → Google → Install voice data →
-                  తెలుగు ఇన్‌స్టాల్ చేయండి.
-                </p>
+                <p className="leading-relaxed">{getVoiceBannerText()}</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -684,10 +681,7 @@ export default function App() {
         >
           <div className="flex items-start justify-between gap-2 rounded-2xl border border-[#f0c766] bg-[#fff8e1] px-3.5 py-2.5 text-xs font-bold text-[#6e4900] shadow-sm">
             <div className="min-w-0 flex-1 space-y-1.5">
-              <p className="leading-relaxed">
-                తెలుగు వాయిస్ కోసం: Settings → Text-to-speech → Google → Install voice data →
-                తెలుగు ఇన్‌స్టాల్ చేయండి.
-              </p>
+              <p className="leading-relaxed">{getVoiceBannerText()}</p>
               <button
                 type="button"
                 onClick={() => {

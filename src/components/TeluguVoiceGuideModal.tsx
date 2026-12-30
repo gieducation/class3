@@ -2,6 +2,113 @@ import {CheckCircle2, RefreshCw, Settings, Volume2, X} from 'lucide-react';
 import React, {useEffect, useState} from 'react';
 import {playChime, refreshVoicesAndCheck, speakText} from '../lib/audio';
 
+export type VoiceGuidePlatform = 'android' | 'ios' | 'desktop';
+
+export function getVoiceGuidePlatform(): VoiceGuidePlatform {
+  if (typeof navigator === 'undefined') return 'android';
+  const ua = navigator.userAgent || '';
+  if (/android/i.test(ua)) return 'android';
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'ios';
+  return 'desktop';
+}
+
+export function getVoiceBrowserLabel(): string {
+  if (typeof navigator === 'undefined') return 'బ్రౌజర్';
+  const ua = navigator.userAgent || '';
+  if (/Edg\//i.test(ua) || /OPR\//i.test(ua) || /Firefox\//i.test(ua)) return 'బ్రౌజర్';
+  if (/Chrome\//i.test(ua) || /CriOS\//i.test(ua)) return 'Chrome';
+  return 'బ్రౌజర్';
+}
+
+export function getVoiceBannerText(platform: VoiceGuidePlatform = getVoiceGuidePlatform()): string {
+  if (platform === 'desktop') {
+    const browser = getVoiceBrowserLabel();
+    return `PC ${browser} లో తెలుగు వాయిస్ కోసం: Windows Settings → Time & language → Language & region → Telugu (Speech) ఇన్‌స్టాల్ చేయండి.`;
+  }
+  if (platform === 'ios') {
+    return 'iPhone/iPad లో తెలుగు వాయిస్ కోసం: Settings → Accessibility → Spoken Content → Voices → Telugu డౌన్‌లోడ్ చేయండి.';
+  }
+  return 'తెలుగు వాయిస్ కోసం: Settings → Text-to-speech → Google → Install voice data → తెలుగు ఇన్‌స్టాల్ చేయండి.';
+}
+
+const PLATFORM_STEPS: Record<
+  VoiceGuidePlatform,
+  {subtitle: string; intro: string; steps: Array<{step: string; title: string; detail: string}>; recheckHint: string}
+> = {
+  android: {
+    subtitle: 'ఒక్కసారి ఇన్‌స్టాల్ చేస్తే ఆఫ్‌లైన్‌లో కూడా పనిచేస్తుంది',
+    intro:
+      'బ్రౌజర్‌లు ఫోన్ వాయిస్ ప్యాక్‌ను ఆటోమేటిక్‌గా డౌన్‌లోడ్ చేయలేవు. ఈ 3 చిన్న స్టెప్స్ చేస్తే యాప్ వెంటనే ఉత్తమ తెలుగు వాయిస్‌ను గుర్తిస్తుంది:',
+    steps: [
+      {
+        step: '1',
+        title: 'ఫోన్ సెట్టింగ్స్ తెరవండి',
+        detail: 'Settings → Accessibility / System → Text-to-speech output',
+      },
+      {
+        step: '2',
+        title: 'Google వాయిస్ ఎంచుకోండి',
+        detail: 'Preferred engine → Speech Services by Google',
+      },
+      {
+        step: '3',
+        title: 'తెలుగు డౌన్‌లోడ్ చేయండి',
+        detail: '⚙️ Settings → Install voice data → తెలుగు (India)',
+      },
+    ],
+    recheckHint:
+      'ఇంకా తెలుగు వాయిస్ కనిపించలేదు. డౌన్‌లోడ్ పూర్తయిన తర్వాత Chrome ను ఒకసారి మళ్ళీ తెరిచి చెక్ చేయండి.',
+  },
+  ios: {
+    subtitle: 'iPhone / iPad కోసం సులభమైన సెటప్',
+    intro:
+      'Safari/Chrome లో తెలుగు చదవాలంటే iPhone లేదా iPad లో తెలుగు వాయిస్ డౌన్‌లోడ్ చేసుకోవాలి:',
+    steps: [
+      {
+        step: '1',
+        title: 'Settings తెరవండి',
+        detail: 'Settings → Accessibility → Spoken Content',
+      },
+      {
+        step: '2',
+        title: 'Voices ఎంపిక చేయండి',
+        detail: 'Voices → Telugu',
+      },
+      {
+        step: '3',
+        title: 'వాయిస్ డౌన్‌లోడ్ చేయండి',
+        detail: 'తెలుగు వాయిస్ పక్కన ఉన్న డౌన్‌లోడ్ ఐకాన్ నొక్కండి',
+      },
+    ],
+    recheckHint:
+      'ఇంకా తెలుగు వాయిస్ కనిపించలేదు. డౌన్‌లోడ్ పూర్తయిన తర్వాత యాప్ పేజీని ఒకసారి Refresh చేయండి.',
+  },
+  desktop: {
+    subtitle: 'Windows / Mac PC కోసం సులభమైన సెటప్',
+    intro:
+      'ఈ కంప్యూటర్‌లో తెలుగు వాయిస్ ఇంకా ఇన్‌స్టాల్ కాలేదు. ఈ 3 చిన్న స్టెప్స్ చేస్తే యాప్ తెలుగు చదువుతుంది:',
+    steps: [
+      {
+        step: '1',
+        title: 'PC సెట్టింగ్స్ తెరవండి',
+        detail: 'Windows Settings → Time & language → Language & region',
+      },
+      {
+        step: '2',
+        title: 'తెలుగు భాషను జోడించండి',
+        detail: 'Add a language → Telugu ఎంచుకుని Text-to-speech ఆప్షన్ టిక్ చేయండి',
+      },
+      {
+        step: '3',
+        title: 'బ్రౌజర్‌ను మళ్ళీ తెరవండి',
+        detail: 'ఇన్‌స్టాల్ పూర్తయ్యాక మీ బ్రౌజర్‌ను ఒకసారి మూసి మళ్ళీ తెరవండి',
+      },
+    ],
+    recheckHint:
+      'ఇంకా తెలుగు వాయిస్ కనిపించలేదు. Telugu Speech ప్యాక్ ఇన్‌స్టాల్ చేసి బ్రౌజర్‌ను మళ్ళీ తెరిచి చెక్ చేయండి.',
+  },
+};
+
 interface TeluguVoiceGuideModalProps {
   open: boolean;
   onClose: () => void;
@@ -19,6 +126,8 @@ export const TeluguVoiceGuideModal: React.FC<TeluguVoiceGuideModalProps> = ({
 }) => {
   const [status, setStatus] = useState<'idle' | 'missing' | 'ready' | 'unsupported'>('idle');
   const [foundLabel, setFoundLabel] = useState('');
+  const platform = getVoiceGuidePlatform();
+  const content = PLATFORM_STEPS[platform];
 
   useEffect(() => {
     if (!open) {
@@ -79,9 +188,7 @@ export const TeluguVoiceGuideModal: React.FC<TeluguVoiceGuideModalProps> = ({
               >
                 తెలుగు వాయిస్ సెటప్
               </h2>
-              <p className="text-[11px] font-bold text-[#6e4900]">
-                ఒక్కసారి ఇన్‌స్టాల్ చేస్తే ఆఫ్‌లైన్‌లో కూడా పనిచేస్తుంది
-              </p>
+              <p className="text-[11px] font-bold text-[#6e4900]">{content.subtitle}</p>
             </div>
           </div>
           <button
@@ -94,29 +201,10 @@ export const TeluguVoiceGuideModal: React.FC<TeluguVoiceGuideModalProps> = ({
           </button>
         </div>
 
-        <p className="text-xs font-semibold text-[#355447] leading-relaxed">
-          బ్రౌజర్‌లు ఫోన్ వాయిస్ ప్యాక్‌ను ఆటోమేటిక్‌గా డౌన్‌లోడ్ చేయలేవు. ఈ 3 చిన్న స్టెప్స్ చేస్తే
-          యాప్ వెంటనే ఉత్తమ తెలుగు వాయిస్‌ను గుర్తిస్తుంది:
-        </p>
+        <p className="text-xs font-semibold text-[#355447] leading-relaxed">{content.intro}</p>
 
         <ol className="space-y-2.5">
-          {[
-            {
-              step: '1',
-              title: 'ఫోన్ సెట్టింగ్స్ తెరవండి',
-              detail: 'Settings → Accessibility / System → Text-to-speech output',
-            },
-            {
-              step: '2',
-              title: 'Google వాయిస్ ఎంచుకోండి',
-              detail: 'Preferred engine → Speech Services by Google',
-            },
-            {
-              step: '3',
-              title: 'తెలుగు డౌన్‌లోడ్ చేయండి',
-              detail: '⚙️ Settings → Install voice data → తెలుగు (India)',
-            },
-          ].map((item) => (
+          {content.steps.map((item) => (
             <li
               key={item.step}
               className="flex items-start gap-2.5 rounded-2xl border border-[#f2dca0] bg-white px-3 py-2.5"
@@ -146,16 +234,13 @@ export const TeluguVoiceGuideModal: React.FC<TeluguVoiceGuideModalProps> = ({
         {status === 'missing' && (
           <div className="flex items-start gap-2 rounded-2xl border border-[#f0c766] bg-[#fff3cc] px-3 py-2.5 text-xs font-bold text-[#6e4900]">
             <Settings className="h-4 w-4 shrink-0 mt-0.5" />
-            <span>
-              ఇంకా తెలుగు వాయిస్ కనిపించలేదు. డౌన్‌లోడ్ పూర్తయిన తర్వాత Chrome ను ఒకసారి మళ్ళీ తెరిచి
-              చెక్ చేయండి.
-            </span>
+            <span>{content.recheckHint}</span>
           </div>
         )}
 
         {status === 'unsupported' && (
           <div className="rounded-2xl border border-[#f0c766] bg-[#fff3cc] px-3 py-2.5 text-xs font-bold text-[#6e4900]">
-            ఈ బ్రౌజర్‌లో వాయిస్ సదుపాయం లేదు. దయచేసి Google Chrome లో తెరవండి.
+            ఈ బ్రౌజర్‌లో వాయిస్ సదుపాయం లేదు. దయచేసి వేరే బ్రౌజర్‌లో తెరవండి.
           </div>
         )}
 

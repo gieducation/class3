@@ -265,54 +265,62 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
           </div>
         </section>
 
-        {/* Semester 1 / Semester 2 Switcher (compact when Sem 1 is coming soon) */}
-        {sem1Lessons.length > 0 ? (
-          <div
-            role="tablist"
-            aria-label="సెమిస్టర్ ఎంపిక"
-            className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#d6e4dc] bg-white p-1.5 shadow-sm"
+        {/* Always-Visible Clear Semester 1 / Semester 2 Ribbon */}
+        <div
+          role="tablist"
+          aria-label="సెమిస్టర్ ఎంపిక"
+          className="grid grid-cols-2 gap-2 rounded-[22px] border-2 border-[#cde3d5] bg-[#eef8f1] p-1.5 shadow-[0_3px_0_#d4e6da]"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={semester === 'sem1'}
+            onClick={() => setSemester('sem1')}
+            className={`flex min-h-[48px] min-w-0 items-center justify-center gap-1.5 rounded-2xl px-2.5 py-2 text-center transition cursor-pointer ${
+              semester === 'sem1'
+                ? 'bg-[#2466a8] text-white shadow-[0_3px_0_#164473]'
+                : 'bg-white text-[#2c4f6e] border border-[#cfe0f0] hover:bg-[#edf5ff]'
+            }`}
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={semester === 'sem1'}
-              onClick={() => setSemester('sem1')}
-              className={`flex min-h-[44px] min-w-0 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-center text-xs sm:text-sm font-extrabold leading-tight transition cursor-pointer ${
+            <span className="truncate text-xs sm:text-sm font-extrabold">
+              {semester === 'sem1' ? '✅ ' : ''}సెమిస్టర్ – 1
+            </span>
+            <span
+              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums whitespace-nowrap ${
                 semester === 'sem1'
-                  ? 'bg-[#1b7a45] text-white shadow-sm'
-                  : 'text-[#355447] hover:bg-[#eef8f1]'
+                  ? 'bg-white/25 text-white'
+                  : 'bg-[#eaf2fb] text-[#2466a8]'
               }`}
             >
-              <span>సెమిస్టర్ – 1 ({sem1Lessons.length})</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={semester === 'sem2'}
-              onClick={() => setSemester('sem2')}
-              className={`flex min-h-[44px] min-w-0 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-center text-xs sm:text-sm font-extrabold leading-tight transition cursor-pointer ${
+              {sem1Lessons.length > 0 ? `${sem1Lessons.length} పాఠాలు` : 'త్వరలో'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={semester === 'sem2'}
+            onClick={() => setSemester('sem2')}
+            className={`flex min-h-[48px] min-w-0 items-center justify-center gap-1.5 rounded-2xl px-2.5 py-2 text-center transition cursor-pointer ${
+              semester === 'sem2'
+                ? 'bg-[#1b7a45] text-white shadow-[0_3px_0_#11522e]'
+                : 'bg-white text-[#145a32] border border-[#c5e2d0] hover:bg-[#eef8f1]'
+            }`}
+          >
+            <span className="truncate text-xs sm:text-sm font-extrabold">
+              {semester === 'sem2' ? '✅ ' : ''}సెమిస్టర్ – 2
+            </span>
+            <span
+              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums whitespace-nowrap ${
                 semester === 'sem2'
-                  ? 'bg-[#1b7a45] text-white shadow-sm'
-                  : 'text-[#355447] hover:bg-[#eef8f1]'
+                  ? 'bg-white/25 text-white'
+                  : 'bg-[#e6f6ec] text-[#145a32]'
               }`}
             >
-              <span>సెమిస్టర్ – 2 ({sem2Lessons.length})</span>
-            </button>
-          </div>
-        ) : (
-          <div className="flex items-center justify-between gap-2 px-1">
-            <p className="text-xs font-extrabold text-[#145a32]">
-              సెమిస్టర్ – 2 · {sem2Lessons.length} పాఠాలు
-            </p>
-            <button
-              type="button"
-              onClick={() => setSemSheetOpen(true)}
-              className="text-xs font-bold text-[#2466a8] hover:underline cursor-pointer whitespace-nowrap"
-            >
-              సెమిస్టర్ – 1 / ముందు పేజీలు →
-            </button>
-          </div>
-        )}
+              {sem2Lessons.length > 0 ? `${sem2Lessons.length} పాఠాలు` : 'త్వరలో'}
+            </span>
+          </button>
+        </div>
 
         {/* 3-way Medium Switch for bilingual subjects (Maths & EVS) */}
         {(subject === 'maths' || subject === 'evs') && (
